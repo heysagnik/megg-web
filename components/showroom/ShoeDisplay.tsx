@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One display unit on the wall: glass shelf + shoe + category label + its hit-zone.
+ * One display unit on the wall: glass shelf + shoe + category name + its hit-zone.
  *
  * Two pointer targets, so the two hover effects are independent (brief §4B / §4C):
  *  - Unit hit-zone (invisible box around shelf + shoe) → shelf illumination
@@ -27,6 +27,9 @@ interface Props {
 /** Viewing angle (radians, ≈7°) every shelf should appear to be seen from — the angle at which
  *  the glass top, contact shadow and reflection read clearly, matching the photo angle of the shoes. */
 const VIEW_ELEVATION = 0.12;
+
+/** Label centre below the glass top: slab thickness + its under-glow + one even gap. */
+const LABEL_DROP = -(showroomConfig.shelf.thickness + 0.046);
 
 function ShoeDisplayImpl({ slot, index }: Props) {
   const [x, y, z] = slot.position;
@@ -97,6 +100,13 @@ function ShoeDisplayImpl({ slot, index }: Props) {
           <ShoeProduct index={index} category={category} onShoeOver={onShoeOver} onShoeOut={onShoeOut} />
         </group>
 
+        {/* Name, centred under the slab's front edge at the same gap on every shelf: it sits in the
+            slab's own plane and moves with it, so perspective can't push it off-centre */}
+        <mesh position={[0, LABEL_DROP, depth / 2 + 0.004]} raycast={() => null} renderOrder={5}>
+          <planeGeometry args={[labelWidth, labelWidth * (96 / 1024)]} />
+          <meshBasicMaterial ref={labelMat} map={label} transparent toneMapped={false} depthWrite={false} />
+        </mesh>
+
         <mesh
           position={[0, zoneH / 2 - 0.03, depth / 2 + 0.01]}
           onPointerOver={onUnitOver}
@@ -108,11 +118,6 @@ function ShoeDisplayImpl({ slot, index }: Props) {
         </mesh>
       </group>
 
-      {/* Wall lettering below the shelf */}
-      <mesh position={[x, y - 0.085, 0.002]} raycast={() => null}>
-        <planeGeometry args={[labelWidth, labelWidth * (96 / 1024)]} />
-        <meshBasicMaterial ref={labelMat} map={label} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
     </group>
   );
 }
