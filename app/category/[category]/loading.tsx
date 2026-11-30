@@ -1,6 +1,13 @@
 import CardSkeleton from '@/components/ui/CardSkeleton'
+import ShowroomLoading from '@/components/showroom/ShowroomLoading'
 
 export default function CategoryLoading() {
+  // Footwear showroom categories load into the showroom's own dark look; every other
+  // category keeps this product-grid skeleton.
+  return <ShowroomLoading fallback={<CategoryGridSkeleton />} />
+}
+
+function CategoryGridSkeleton() {
   return (
     <div className="flex min-h-screen">
       <div className="flex-1 min-w-0">

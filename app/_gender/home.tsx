@@ -8,6 +8,7 @@ import MatchTheMood from '@/components/home/MatchTheMood'
 import Under699Banner from '@/components/home/Under699Banner'
 import TrendingStrip from '@/components/home/TrendingStrip'
 import NewArrivalsSection from '@/components/home/NewArrivalsSection'
+import ShowroomWarmup from '@/components/showroom/ShowroomWarmup'
 
 const METADATA: Record<Gender, Metadata> = {
   men: {
@@ -158,6 +159,8 @@ export default async function HomeContent({ gender }: { gender: Gender }) {
         <HeroSection />
       </div>
       <CategoryRow gender={gender} />
+      {/* readies the footwear showroom in the background so the Shoes/Footwear tile opens instantly */}
+      <ShowroomWarmup gender={gender} />
       <Under699Banner gender={gender} />
 
       <Suspense

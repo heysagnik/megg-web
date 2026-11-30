@@ -246,3 +246,19 @@
     display: none;
   }
 }
+
+/* Footwear showroom (components/showroom). New tokens only — nothing above is changed. */
+@theme {
+  --color-sr-paper: #262624;
+  --color-sr-wall: #262624;
+  --color-sr-ink: #efe7df;
+  --color-sr-accent: #ffe3c2;
+  /* clean UI sans for the showroom heading and shelf names (system fonts: nothing to download) */
+  --font-sr: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Footwear showroom: sheen sweeping across the Explore button */
+@keyframes sr-sheen {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  38%, 100% { transform: translateX(420%) skewX(-18deg); }
+}
