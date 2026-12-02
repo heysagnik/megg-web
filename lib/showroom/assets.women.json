@@ -1,0 +1,242 @@
+{
+ "boots": {
+  "front-three-quarter": {
+   "w": 1076,
+   "h": 1111,
+   "aspect": 0.9685,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1215,
+   "h": 1000,
+   "aspect": 1.215,
+   "padPx": 12.0
+  },
+  "rear": {
+   "w": 664,
+   "h": 1458,
+   "aspect": 0.4554,
+   "padPx": 12.0
+  }
+ },
+ "clogs": {
+  "front-three-quarter": {
+   "w": 1420,
+   "h": 747,
+   "aspect": 1.9009,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 584,
+   "aspect": 2.1918,
+   "padPx": 9.34
+  },
+  "rear": {
+   "w": 836,
+   "h": 1012,
+   "aspect": 0.8261,
+   "padPx": 12.0
+  }
+ },
+ "ethnic": {
+  "front-three-quarter": {
+   "w": 1476,
+   "h": 705,
+   "aspect": 2.0936,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 393,
+   "aspect": 3.257,
+   "padPx": 7.37
+  },
+  "rear": {
+   "w": 715,
+   "h": 789,
+   "aspect": 0.9062,
+   "padPx": 12.0
+  }
+ },
+ "flats": {
+  "front-three-quarter": {
+   "w": 1410,
+   "h": 569,
+   "aspect": 2.478,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 389,
+   "aspect": 3.2905,
+   "padPx": 7.24
+  },
+  "rear": {
+   "w": 863,
+   "h": 988,
+   "aspect": 0.8735,
+   "padPx": 12.0
+  }
+ },
+ "heels": {
+  "front-three-quarter": {
+   "w": 1345,
+   "h": 966,
+   "aspect": 1.3923,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 630,
+   "aspect": 2.0317,
+   "padPx": 9.05
+  },
+  "rear": {
+   "w": 714,
+   "h": 1232,
+   "aspect": 0.5795,
+   "padPx": 12.0
+  }
+ },
+ "kolhapuri": {
+  "front-three-quarter": {
+   "w": 1376,
+   "h": 724,
+   "aspect": 1.9006,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 494,
+   "aspect": 2.5911,
+   "padPx": 8.22
+  },
+  "rear": {
+   "w": 822,
+   "h": 1001,
+   "aspect": 0.8212,
+   "padPx": 12.0
+  }
+ },
+ "loafers": {
+  "front-three-quarter": {
+   "w": 1454,
+   "h": 768,
+   "aspect": 1.8932,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 493,
+   "aspect": 2.5963,
+   "padPx": 7.88
+  },
+  "rear": {
+   "w": 844,
+   "h": 1024,
+   "aspect": 0.8242,
+   "padPx": 12.0
+  }
+ },
+ "sandals": {
+  "front-three-quarter": {
+   "w": 1301,
+   "h": 811,
+   "aspect": 1.6042,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 674,
+   "aspect": 1.8991,
+   "padPx": 10.34
+  },
+  "rear": {
+   "w": 687,
+   "h": 1125,
+   "aspect": 0.6107,
+   "padPx": 12.0
+  }
+ },
+ "slippers": {
+  "front-three-quarter": {
+   "w": 1600,
+   "h": 680,
+   "aspect": 2.3529,
+   "padPx": 11.78
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 399,
+   "aspect": 3.208,
+   "padPx": 7.33
+  },
+  "rear": {
+   "w": 890,
+   "h": 994,
+   "aspect": 0.8954,
+   "padPx": 12.0
+  }
+ },
+ "sneakers": {
+  "front-three-quarter": {
+   "w": 1470,
+   "h": 856,
+   "aspect": 1.7173,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 586,
+   "aspect": 2.1843,
+   "padPx": 8.88
+  },
+  "rear": {
+   "w": 769,
+   "h": 965,
+   "aspect": 0.7969,
+   "padPx": 12.0
+  }
+ },
+ "sports-shoes": {
+  "front-three-quarter": {
+   "w": 1427,
+   "h": 936,
+   "aspect": 1.5246,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 659,
+   "aspect": 1.9423,
+   "padPx": 8.94
+  },
+  "rear": {
+   "w": 715,
+   "h": 992,
+   "aspect": 0.7208,
+   "padPx": 12.0
+  }
+ },
+ "wedges": {
+  "front-three-quarter": {
+   "w": 1370,
+   "h": 768,
+   "aspect": 1.7839,
+   "padPx": 12.0
+  },
+  "side-profile": {
+   "w": 1280,
+   "h": 538,
+   "aspect": 2.3792,
+   "padPx": 8.31
+  },
+  "rear": {
+   "w": 659,
+   "h": 993,
+   "aspect": 0.6636,
+   "padPx": 12.0
+  }
+ }
+}

@@ -25,7 +25,7 @@ export function HScrollShelf({ eyebrow, title, products, cta, ctaTo }: ProductSh
   return (
     <Section className="overflow-hidden pt-sm pb-0 sm:pt-xl sm:pb-xl">
       <div className="px-[var(--container-px)] max-w-[1280px] mx-auto">
-        <SectionHeader eyebrow={eyebrow} title={title} cta={cta} ctaTo={ctaTo} />
+        <SectionHeader eyebrow={eyebrow} title={title} cta={cta} ctaTo={ctaTo} align="center" />
       </div>
       <div className="mx-auto w-full max-w-[1280px] px-[calc(var(--container-px)_+_8px)]">
         <div
@@ -57,7 +57,7 @@ export function GridShelf({ eyebrow, title, products }: ProductShelfProps) {
   return (
     <Section className="pt-8 pb-sm sm:pt-xl sm:pb-xl">
       <div className="px-[var(--container-px)] max-w-[1280px] mx-auto">
-        <SectionHeader eyebrow={eyebrow} title={title} />
+        <SectionHeader eyebrow={eyebrow} title={title} align="center" />
         <div className={PRODUCT_GRID_CLASS}>
           {products.slice(0, 12).map(p => <ProductCard key={p.id} product={p} />)}
         </div>

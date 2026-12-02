@@ -1,3 +1,4 @@
+import ShowroomSceneHost from '@/components/showroom/ShowroomSceneHost'
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import localFont from 'next/font/local'
@@ -199,6 +200,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Header />
         <div id="page-wrapper" className="min-h-screen uppercase">{children}</div>
         <Footer />
+        {/* the footwear showroom's 3D wall, kept ready across pages (laptops/desktops only) */}
+        <ShowroomSceneHost />
         {/* GA — afterInteractive: injected after hydration, never blocks navigationStart */}
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}

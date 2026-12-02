@@ -29,6 +29,9 @@ export interface BrowseRouteProps {
   initialProducts: Product[]
   initialTotal: number
   initialFilters: AvailableFilters
+  /** Footwear showroom: the list is pinned to these subcategories (chosen in the showroom strip),
+   *  and the layout's own subcategory navigation is hidden. Omitted everywhere else. */
+  lockedSubcategories?: string[]
 }
 
 /**
@@ -49,6 +52,7 @@ export default function BrowseRoute({
   initialProducts,
   initialTotal,
   initialFilters,
+  lockedSubcategories,
 }: BrowseRouteProps) {
   const searchParams = useSearchParams()
   const gender = searchParams?.get('gender') ? genderFromSearchParams(searchParams, routeGender) : routeGender
@@ -83,16 +87,20 @@ export default function BrowseRoute({
   )
 
   const initialPageIsFiltered =
-    config.initialPageIsFiltered?.(searchParams ?? null) ?? false
+    !!lockedSubcategories || (config.initialPageIsFiltered?.(searchParams ?? null) ?? false)
 
+  const urlFilters = initialBrowseFilters(searchParams ?? null)
   const state = useBrowsePage({
     initialProducts,
     initialTotal,
     initialFilters,
-    initialClientFilters: initialBrowseFilters(searchParams ?? null),
+    initialClientFilters: lockedSubcategories ? { ...urlFilters, subcategory: lockedSubcategories } : urlFilters,
     initialPageIsFiltered,
     fetcher: (page, f) => config.fetch(page, f, scope),
   })
+  const onFilterChange = lockedSubcategories
+    ? (next: typeof state.filters) => state.changeFilters({ ...next, subcategory: lockedSubcategories })
+    : state.changeFilters
 
   const navOptions = useMemo(
     () => config.resolveNav(state.filters, state.avail),
@@ -115,10 +123,11 @@ export default function BrowseRoute({
       footerIntersecting={state.footerIntersecting}
       navOptions={navOptions}
       navFilterKey={config.navFilterKey}
-      onFilterChange={state.changeFilters}
+      onFilterChange={onFilterChange}
       onPageChange={state.changePage}
       onOpenFilterPanel={() => state.setFilterOpen(true)}
       onCloseFilterPanel={() => state.setFilterOpen(false)}
+      hideNav={!!lockedSubcategories}
     />
   )
 }

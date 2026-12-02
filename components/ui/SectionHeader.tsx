@@ -15,6 +15,8 @@ interface SectionHeaderProps {
    * to sit clearly below that primary content.
    */
   compact?: boolean;
+  /** 'center' stacks eyebrow, title and CTA in the middle (matches the centred home page). */
+  align?: 'left' | 'center';
 }
 
 export default function SectionHeader({
@@ -24,17 +26,20 @@ export default function SectionHeader({
   ctaTo,
   className,
   compact = false,
+  align = 'left',
 }: SectionHeaderProps) {
+  const centered = align === 'center';
   return (
     <div className={cn(compact ? 'mb-3 sm:mb-lg' : 'mb-xl', className)}>
       <div
         className={cn(
-          'flex items-end justify-between gap-sm',
-          'max-md:flex-col max-md:items-start max-md:gap-1',
+          centered
+            ? 'flex flex-col items-center gap-2 text-center'
+            : 'flex items-end justify-between gap-sm max-md:flex-col max-md:items-start max-md:gap-1',
         )}
       >
         {/* Left: eyebrow + title stack */}
-        <div className="flex flex-col gap-1">
+        <div className={cn('flex flex-col gap-1', centered && 'items-center')}>
           {eyebrow && (
             <span className="text-label text-muted">{eyebrow}</span>
           )}

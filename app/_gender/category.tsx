@@ -8,6 +8,9 @@ import { collectionPageLd, SITE_URL } from '@/lib/seo/jsonld'
 import { genderPath } from '@/lib/genderPath'
 import JsonLd from '@/components/seo/JsonLd'
 import BrowseRoute from '@/components/product/BrowseRoute'
+import FootwearShowroom from '@/components/showroom/FootwearShowroom'
+import { ShowroomBackdrop } from '@/components/showroom/ShowroomLoading'
+import { findShowroomCatalog } from '@/lib/showroom/catalog'
 
 const GENDER_NOUN: Record<Gender, string> = { men: 'men', women: 'women' }
 const GENDER_LABEL: Record<Gender, string> = { men: 'Men', women: 'Women' }
@@ -64,6 +67,8 @@ export default async function CategoryContent({ gender, category }: { gender: Ge
   }))
 
   const products = data.products ?? []
+  // Footwear categories with a showroom open on the showroom instead of the plain listing
+  const showroom = findShowroomCatalog(gender, slug)
   const categoryUrl = `${SITE_URL}${genderPath(gender, `/category/${encodeURIComponent(slug)}`)}`
 
   const jsonLd = collectionPageLd({
@@ -80,7 +85,19 @@ export default async function CategoryContent({ gender, category }: { gender: Ge
   return (
     <>
       <JsonLd data={jsonLd} />
-      <Suspense fallback={null}>
+      {/* showroom pages keep the dark showroom stage on screen while their code arrives */}
+      <Suspense fallback={showroom ? <ShowroomBackdrop /> : null}>
+        {showroom ? (
+          <FootwearShowroom
+            catalogId={showroom.id}
+            gender={gender}
+            categorySlug={slug}
+            pageTitle={`${name} for ${label} — Shop Online in India`}
+            initialProducts={data.products ?? []}
+            initialTotal={data.total ?? 0}
+            initialFilters={data.availableFilters ?? { subcategories: [], colors: [], brands: [], categories: [] }}
+          />
+        ) : (
         <BrowseRoute
           kind="category"
           gender={gender}
@@ -90,6 +107,7 @@ export default async function CategoryContent({ gender, category }: { gender: Ge
           initialTotal={data.total ?? 0}
           initialFilters={data.availableFilters ?? { subcategories: [], colors: [], brands: [], categories: [] }}
         />
+        )}
       </Suspense>
     </>
   )

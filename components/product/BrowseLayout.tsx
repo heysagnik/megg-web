@@ -14,7 +14,7 @@ const GRID_CLASS =
   `w-full ${PRODUCT_GRID_CLASS} max-w-[1280px] mx-auto px-3 sm:px-4 md:px-6 transition-all duration-300`
 
 const SIDEBAR_CLASS =
-  'font-sans hidden md:flex flex-col justify-center w-[160px] xl:w-[180px] shrink-0 px-4 py-8 sticky top-[var(--header-height,52px)] h-[calc(100vh-var(--header-height,52px))] self-start overflow-y-auto hide-scrollbar'
+  'font-sans hidden md:flex flex-col justify-center w-[160px] xl:w-[180px] shrink-0 px-4 py-8 sticky top-[var(--browse-sticky-top,var(--header-height,52px))] h-[calc(100vh-var(--browse-sticky-top,var(--header-height,52px)))] self-start overflow-y-auto hide-scrollbar'
 
 const MOBILE_TAB_BAR_CLASS =
   'md:hidden sticky top-[var(--header-height,52px)] z-[90] bg-white/97 backdrop-blur-md px-4 pt-1 pb-1 border-b border-neutral-200'
@@ -56,6 +56,9 @@ export interface BrowseLayoutProps {
   onPageChange: (page: number) => void
   onOpenFilterPanel: () => void
   onCloseFilterPanel: () => void
+  /** The page supplies its own subcategory navigation (footwear showroom strip): hide the
+   *  sidebar list, the mobile tab strip, subcategory chips and the FilterPanel subcategory group. */
+  hideNav?: boolean
 }
 
 /**
@@ -69,8 +72,10 @@ export default function BrowseLayout({
   filterOpen, showMbar, footerIntersecting,
   navOptions, navFilterKey,
   onFilterChange, onPageChange, onOpenFilterPanel, onCloseFilterPanel,
+  hideNav = false,
 }: BrowseLayoutProps) {
-  const filterCount = countVisibleFilters(filters)
+  // with hideNav the subcategory comes from the page, not from the user's filter choices
+  const filterCount = countVisibleFilters(hideNav ? { ...filters, subcategory: [] } : filters)
   const isNavActive = (value: string) => navFilterKey === 'category'
     ? filters.category === value
     : filters.subcategory.includes(value)
@@ -93,7 +98,7 @@ export default function BrowseLayout({
 
   const selectedFilters = [
     ...(filters.category ? [{ key: 'category' as const, value: filters.category, label: filters.category }] : []),
-    ...filters.subcategory.map(value => ({ key: 'subcategory' as const, value, label: value })),
+    ...(hideNav ? [] : filters.subcategory.map(value => ({ key: 'subcategory' as const, value, label: value }))),
     ...filters.brand.map(value => ({ key: 'brand' as const, value, label: value })),
     ...filters.color.map(value => ({ key: 'color' as const, value, label: value })),
     ...(filters.maxPrice != null ? [{
@@ -115,7 +120,7 @@ export default function BrowseLayout({
 
   const sidebarNav = (
     <div className="flex flex-col justify-center my-auto w-full py-6">
-      <ul className={NAV_LIST_CLASS}>
+      {!hideNav && <ul className={NAV_LIST_CLASS}>
         <li>
           <button
             type="button"
@@ -139,9 +144,9 @@ export default function BrowseLayout({
             </li>
           )
         })}
-      </ul>
+      </ul>}
 
-      <div className="mt-8">
+      <div className={hideNav ? undefined : 'mt-8'}>
         <button
           type="button"
           onClick={onOpenFilterPanel}
@@ -193,7 +198,7 @@ export default function BrowseLayout({
       {/* ── Main catalog ── */}
       <div className="flex-1 min-w-0 py-2 md:py-4">
         {/* Mobile tab strip */}
-        <div className={MOBILE_TAB_BAR_CLASS}>
+        {!hideNav && <div className={MOBILE_TAB_BAR_CLASS}>
           <div className="hide-scrollbar flex overflow-x-auto gap-5 py-2">
             <button
               type="button"
@@ -213,7 +218,7 @@ export default function BrowseLayout({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {selectedFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 md:px-6" aria-label="Selected filters">
@@ -343,7 +348,7 @@ export default function BrowseLayout({
         open={filterOpen}
         onClose={onCloseFilterPanel}
         filters={filters}
-        avail={avail}
+        avail={hideNav ? { ...avail, subcategories: [] } : avail}
         total={total}
         onChange={onFilterChange}
         onClearAll={() => onFilterChange(BROWSE_EMPTY)}
