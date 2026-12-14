@@ -593,6 +593,28 @@ export async function getOutfits(page = 1, limit = 20, scope: ScopeParams = {}):
   return Array.isArray(raw) ? raw : (raw?.outfits ?? []);
 }
 
+/**
+ * Outfits of one occasion group (or every group when `group` is null),
+ * each hydrated with its products — GET /outfits?group=&gender=
+ * The endpoint returns every match in one response (no paging).
+ */
+export async function getOutfitsByGroup(group: string | null, scope: ScopeParams = {}): Promise<Outfit[]> {
+  const p = qs({ group: group ?? undefined, gender: scope.gender });
+  const raw = unwrap<{ outfits?: Outfit[] } | Outfit[]>(
+    await fetchJSON(`/outfits${p.size ? `?${p}` : ''}`, { revalidate: 600 }),
+  );
+  return Array.isArray(raw) ? raw : (raw?.outfits ?? []);
+}
+
+/** One outfit with its products — GET /outfits/:id/products (gender-scoped). */
+export async function getOutfitWithProducts(id: string, scope: ScopeParams = {}): Promise<Outfit> {
+  const p = qs({ gender: scope.gender });
+  const { outfit, products } = unwrap<{ outfit: Outfit; products: Product[] }>(
+    await fetchJSON(`/outfits/${id}/products${p.size ? `?${p}` : ''}`, { revalidate: 600 }),
+  );
+  return { ...outfit, products };
+}
+
 /** Single outfit — GET /outfits/:id */
 export async function getOutfit(id: string, scope: ScopeParams = {}): Promise<Outfit> {
   const p = qs({ gender: scope.gender });

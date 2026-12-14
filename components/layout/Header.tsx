@@ -7,6 +7,7 @@ import NavSidebar from './NavSidebar'
 import { cn as CN } from '@/lib/utils'
 import { genderPath, otherGender } from '@/lib/genderPath'
 import { useGender } from '@/lib/useGender'
+import { shopByOutfitPath } from '@/lib/outfits/occasions'
 
 export default function Header() {
   const pathname = usePathname()
@@ -16,6 +17,7 @@ export default function Header() {
   const [headerVisible, setHeaderVisible] = useState(true)
 
   const isHomePage = pathname === genderPath(gender)
+  const onShopByOutfit = pathname.startsWith(shopByOutfitPath(gender))
 
   /* ── Close sidebar on route change ─────────────────── */
   useEffect(() => {
@@ -61,18 +63,28 @@ export default function Header() {
       >
         {/* ── Three-zone bar ─────────────────────────────── */}
         <div className="relative flex items-center justify-between h-[var(--header-height)] pl-5 pr-5">
-          {/* LEFT — Hamburger */}
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation menu"
-            aria-expanded={sidebarOpen}
-            aria-controls="nav-sidebar"
-            className="flex flex-col justify-center items-start gap-[5px] w-7 h-7 bg-transparent border-none cursor-pointer py-[3px] shrink-0"
-          >
-            <span className="block w-[22px] h-px bg-black" />
-            <span className="block w-[22px] h-px bg-black" />
-          </button>
+          {/* LEFT — Hamburger + Shop by Outfit */}
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="nav-sidebar"
+              className="flex flex-col justify-center items-start gap-[5px] w-7 h-7 bg-transparent border-none cursor-pointer py-[3px] shrink-0"
+            >
+              <span className="block w-[22px] h-px bg-black" />
+              <span className="block w-[22px] h-px bg-black" />
+            </button>
+            <Link
+              href={shopByOutfitPath(gender)}
+              aria-current={onShopByOutfit ? 'page' : undefined}
+              className="sbo-btn flex items-center justify-center h-8 px-2.5 sm:px-3.5 font-sans text-[0.6rem] sm:text-[0.65rem] tracking-widest uppercase whitespace-nowrap"
+            >
+              <span className="sm:hidden">Outfits</span>
+              <span className="hidden sm:inline">Shop by Outfit</span>
+            </Link>
+          </div>
 
           {/* CENTER — Logo */}
           <Link
