@@ -160,7 +160,39 @@
   -webkit-user-drag: none;
   opacity: 0;
 }
-.rw__art img.is-decoded { opacity: 1; transition: opacity .3s ease; }
+/* The real images appear together, once all of them are in (is-loaded). */
+.rw.is-loaded .rw__art img.is-decoded { opacity: 1; transition: opacity .35s ease; }
+
+/* Quiet loading line where the runway will stand, only while its images are
+   still coming in (it waits a moment, so fast loads never show it). */
+.rw__loading {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 96px;
+  height: 1px;
+  margin-left: -48px;
+  overflow: hidden;
+  background: var(--rw-line);
+  opacity: 0;
+  pointer-events: none;
+}
+.rw__loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--rw-text);
+  animation: rw-loading 1.1s var(--rw-ease) infinite;
+}
+.rw--js:not(.is-revealed) .rw__loading { opacity: 1; transition: opacity .4s ease .35s; }
+.rw--js.is-revealed .rw__loading { opacity: 0; transition: opacity .25s ease; }
+.rw--js.is-revealed .rw__loading::after { animation: none; }
+@keyframes rw-loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Pre-blurred copies (depth blur while the ring turns), stacked on the image. */
+.rw__art .rw__lvl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Each copy on its own layer, so blending never redraws a look (wide screens only bake copies). */
+.rw__art .rw__lvl, .rw__art:has(> .rw__lvl) > img { will-change: opacity; }
 /* Curated cut-outs (lib/outfits/runway.ts): transparent images stand on the
    stage like the original runway — no photo card, feet on the floor line. */
 .rw--cutouts .rw__art { background: transparent; }
@@ -363,7 +395,7 @@
   font-variant-numeric: tabular-nums;
 }
 .rw__tick-name { display: none; }
-.rw__tick[aria-current="true"] .rw__tick-name { display: inline; animation: rw-name-in .7s var(--rw-ease) .06s backwards; }
+.rw__tick[aria-current="true"] .rw__tick-name { display: inline-block; transform-origin: 0 50%; animation: rw-name-in .7s var(--rw-ease) .06s backwards; }
 
 /* ---------- Panel ---------- */
 
@@ -385,7 +417,8 @@
 }
 .rw__label.is-swap { animation: rw-fade .5s var(--rw-ease); }
 
-.rw__look-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* contained: swapping a look's products never re-lays out the runway */
+.rw__look-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; contain: layout style; }
 .rw__mhead { display: none; }
 .rw__items {
   list-style: none;
@@ -668,14 +701,15 @@
 .rw--js .rw__title, .rw--js .rw__sub, .rw--js .rw__panel-head { opacity: 0; transform: translateY(22px); filter: blur(8px); }
 .rw--js .rw__title { letter-spacing: .03em; }
 .rw--js .rw__stage, .rw--js .rw__controls, .rw--js .rw__panel { opacity: 0; }
-.rw--js.is-revealed .rw__title, .rw--js.is-revealed .rw__sub, .rw--js.is-revealed .rw__panel-head {
+/* The heading needs no images: it comes in at once (is-intro); the runway waits for them (is-revealed). */
+.rw--js.is-intro .rw__title, .rw--js.is-intro .rw__sub, .rw--js.is-revealed .rw__panel-head {
   opacity: 1;
   transform: none;
   filter: none;
   transition: opacity .65s var(--rw-ease), transform .8s var(--rw-ease), filter .65s var(--rw-ease), letter-spacing 1s var(--rw-ease);
 }
-.rw--js.is-revealed .rw__title { letter-spacing: -.02em; transition-delay: .05s; }
-.rw--js.is-revealed .rw__sub { transition-delay: .13s; }
+.rw--js.is-intro .rw__title { letter-spacing: -.02em; transition-delay: .05s; }
+.rw--js.is-intro .rw__sub { transition-delay: .13s; }
 .rw--js.is-revealed .rw__panel-head { transition-delay: .18s; }
 .rw--js.is-revealed .rw__stage { opacity: 1; transition: opacity .8s var(--rw-ease) .05s; }
 .rw--js.is-revealed .rw__panel { opacity: 1; transition: opacity .7s var(--rw-ease) .12s; }
@@ -847,18 +881,20 @@
 /* ---------- Keyframes ---------- */
 
 @keyframes rw-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes rw-name-in { from { opacity: 0; letter-spacing: .34em; } }
+/* transform/opacity only: animates without re-laying out the text each frame */
+@keyframes rw-name-in { from { opacity: 0; transform: scaleX(1.25); } }
 @keyframes rw-fade { from { opacity: 0; transform: translateY(6px); } }
 @keyframes rw-rise { from { opacity: 0; transform: translateY(14px); } }
 /* no blur: products slide and fade in sharp */
 @keyframes rw-item-in { from { opacity: 0; transform: translateY(26px); } }
 @keyframes rw-curtain { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-@keyframes rw-media-in { from { transform: scale(1.22); filter: saturate(.4) brightness(1.08); } }
+@keyframes rw-media-in { from { transform: scale(1.22); } }
 @keyframes rw-card-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
+  .rw__loading::after { animation: none; }
   .rw--js .rw__title, .rw--js .rw__sub, .rw--js .rw__panel-head,
   .rw--js .rw__stage, .rw--js .rw__controls, .rw--js .rw__panel {
     opacity: 1 !important;

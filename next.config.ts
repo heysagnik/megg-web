@@ -59,7 +59,8 @@ const nextConfig: NextConfig = {
       // edge on every navigation (back/forward, internal clicks); a 60s browser
       // cache keeps in-session navigation off the network while staying fresh.
       {
-        source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
+        // (runway cut-outs are versioned images: they keep the 1-year rule above)
+        source: '/((?!api|runway/|_next/static|_next/image|favicon.ico).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=60, s-maxage=86400, stale-while-revalidate=31536000' },
         ],

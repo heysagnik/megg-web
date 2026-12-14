@@ -95,7 +95,7 @@ function Item({ piece, n }: { piece: RunwayLook['pieces'][number]; n: number }) 
   return (
     <li className="rw__item" data-rw-card={n} style={{ '--i': n } as CSSProperties}>
       <a className="rw__media" href={href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
-        {piece.image && <img src={piece.image} width={400} height={500} loading="lazy" decoding="async" alt="" />}
+        {piece.image && <img src={piece.image} width={400} height={500} loading="lazy" decoding="async" fetchPriority="low" alt="" />}
         <span className="rw__num">{n}</span>
       </a>
       <div className="rw__info">
@@ -183,6 +183,7 @@ function OutfitRunway({ occasion, backHref, looks, cutouts, onExplore }: Props) 
               <span className="rw__sr" aria-live="polite" aria-atomic="true" data-rw-live="" />
             </div>
 
+            <span className="rw__loading" aria-hidden="true" />
             <div
               className="rw__stage"
               data-rw-stage=""

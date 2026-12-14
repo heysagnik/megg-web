@@ -21,13 +21,21 @@ type Body = {
   from: number;
   trip: boolean;
   blur: number; // last applied blur (px), so the style is only written on change
+  sharp: HTMLImageElement | null;
+  /** Pre-blurred copies of the look (BLUR_LEVELS), once baked; null = live CSS blur. */
+  lv: HTMLCanvasElement[] | null;
+  lvKey: string; // last applied level mix, so styles are only written on change
 };
 
 type Drag = {
   id: number;
   x0: number;
   y0: number;
-  t: number;
+  /** The look this gesture starts from (one gesture moves at most one look). */
+  from: number;
+  /** Pointer x and ring position when the drag took over: the ring is grabbed where it is. */
+  xa: number;
+  ta: number;
   active: boolean;
   samples: { x: number; time: number }[];
 };
@@ -59,10 +67,34 @@ const COMPACT_BLUR_PER_SLOT = 2.5;
 const COMPACT_STIFFNESS = 1.5;
 /** Popup close: how long the look takes to fly back onto the runway. */
 const UNZOOM_MS = 420;
-/** The intro waits for the visible looks' images (so the ring never walks in half-empty), but no longer than this. */
-const REVEAL_WAIT_MS = 1200;
-/** Phones/tablets: looks either side of the front one that are on screen at the start. */
-const REVEAL_NEAR = 3;
+/**
+ * The ring appears once all its images are in, sharp and complete, in one fade
+ * (a quiet loading line shows meanwhile). Only a stalled image (e.g. one that
+ * fails) can hold it back this long; then the ring shows without it.
+ */
+const LOAD_WAIT_MS = 8000;
+/**
+ * Depth blur without per-frame filtering (wide screens): each look is blurred
+ * once to these strengths (px), and while the ring turns a look just blends
+ * between the two nearest ones. Re-blurring every look on every frame is what
+ * made turning stutter on laptops.
+ */
+const BLUR_LEVELS = [1, 2, 3.5, 5, 7] as const;
+/** Whether canvas blur really works here (some browsers accept the property but ignore it). */
+function canBakeBlur(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = 1;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx || !('filter' in ctx)) return false;
+    ctx.filter = 'blur(2px)';
+    ctx.fillRect(4, 0, 1, 1);
+    return ctx.getImageData(2, 0, 1, 1).data[3] > 0;
+  } catch {
+    return false;
+  }
+}
 /** Spring settle threshold (in slots): well under a pixel, so the ring stops as soon as the eye does. */
 const SETTLE = 0.004;
 /** Wheel/trackpad: a gesture ends after this long without events (its momentum counts as the same gesture). */
@@ -79,6 +111,9 @@ const DRAG_GAIN_TOUCH = 1.35;
 const DRAG_GAIN_MOUSE = 1.8;
 /** On release, a drag this far (px) or this fast (px/ms) moves to the next look. */
 const SWIPE_MIN_PX = 16;
+/** Past the next look the ring stretches with this resistance instead of stopping dead. */
+const DRAG_STRETCH = 0.3;
+const DRAG_STRETCH_MAX = 1.35;
 const SWIPE_MIN_SPEED = 0.15;
 /** Space (px) kept between the outermost looks and the stage's side edges. */
 const RING_SIDE_PAD = 32;
@@ -148,6 +183,8 @@ export class RunwayEngine {
   // timers / observers
   private timer = 0;
   private lbTimer = 0;
+  /** Pending product-panel swap (runs once the ring is already moving). */
+  private panelRaf = 0;
   private resizeTimer = 0;
   private observers: { disconnect(): void }[] = [];
 
@@ -215,6 +252,9 @@ export class RunwayEngine {
         w: 0,
         x: 0, g: 0, v: 0, goal: 0, from: 0, trip: false,
         blur: 0,
+        sharp: bodyEl.querySelector<HTMLImageElement>('[data-model-image]'),
+        lv: null,
+        lvKey: '',
       };
     });
     this.cur = -this.start;
@@ -231,13 +271,21 @@ export class RunwayEngine {
     this.measure();
     this.setIndex(0);
 
-    // The intro waits only for the looks on screen at the start (all on wide screens,
-    // the front one and its neighbours on phones/tablets); the rest fade in as they decode.
-    const onScreen = this.bodies
-      .slice(0, this.n)
-      .filter((b) => !this.mobile || Math.min(b.a, this.n - b.a) <= REVEAL_NEAR)
-      .map((b) => decoded.get(b.el.querySelector<HTMLImageElement>('[data-model-image]')!) ?? Promise.resolve());
-    const ready = Promise.race([Promise.all(onScreen), new Promise((ok) => setTimeout(ok, REVEAL_WAIT_MS))]);
+    // The ring appears once all its images are in (clones and the front copies
+    // share them): sharp and complete, never look by look.
+    const loaded = Promise.race([Promise.all(decoded.values()), new Promise((ok) => setTimeout(ok, LOAD_WAIT_MS))]).then(() => {
+      if (!this.ac.signal.aborted) this.el.classList.add('is-loaded');
+    });
+    const ready = loaded;
+    // Wide screens only: there the full ring keeps many large looks blurred at
+    // once. On phones/tablets the live blur measured smoother (few, small looks).
+    if (!this.reduce && !this.mobile && canBakeBlur()) {
+      for (let k = 0; k < this.n; k++) {
+        const img = this.bodies[k].sharp;
+        const done = img && decoded.get(img);
+        if (done) void done.then(() => loaded).then(() => this.bakeBlur(k));
+      }
+    }
 
     /* ---- listeners ---- */
     const on = <K extends keyof HTMLElementEventMap>(
@@ -312,6 +360,8 @@ export class RunwayEngine {
       const rio = new IntersectionObserver((entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         rio.disconnect();
+        // the heading comes in now; the runway once its images are all in
+        requestAnimationFrame(() => this.el.classList.add('is-intro'));
         void ready.then(() => {
           if (!this.ac.signal.aborted) requestAnimationFrame(() => requestAnimationFrame(() => this.reveal()));
         });
@@ -327,23 +377,25 @@ export class RunwayEngine {
     this.ac.abort();
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.cRaf);
+    cancelAnimationFrame(this.panelRaf);
     clearTimeout(this.timer);
     clearTimeout(this.lbTimer);
     clearTimeout(this.resizeTimer);
     this.observers.forEach((o) => o.disconnect());
     this.observers = [];
     this.lbStage.replaceChildren();
+    this.el.querySelectorAll('.rw__lvl').forEach((c) => c.remove());
     this.bodies.forEach((b) => b.el.hasAttribute('data-rw-clone') && b.el.remove());
     this.bodies = [];
     this.ticks.forEach((t) => t.classList.remove('is-run'));
     this.el.classList.remove(
-      'rw--js', 'is-revealed', 'rw--still', 'rw--zoom', 'rw--cursor',
+      'rw--js', 'is-intro', 'is-revealed', 'is-loaded', 'rw--still', 'rw--zoom', 'rw--cursor',
       'is-playing', 'is-dragging',
     );
   }
 
   private reveal(): void {
-    this.el.classList.add('is-revealed');
+    this.el.classList.add('is-intro', 'is-revealed');
     this.revealed = true;
     this.kick();
   }
@@ -461,18 +513,102 @@ export class RunwayEngine {
     const half = (s.w * scale) / 2;
     if (x + half < -4 || x - half > this.W + 4) opacity = 0;
     const st = s.el.style;
-    // Half-pixel steps: the blur eases with the motion, yet the filter is
-    // only rewritten when the step changes (not every frame).
-    const b = opacity < 0.01 ? s.blur : Math.round(blur * 2) / 2;
-    if (b !== s.blur) {
-      s.blur = b;
-      st.filter = b ? `blur(${b}px)` : '';
+    if (s.lv) {
+      if (opacity >= 0.01) this.mixBlur(s, blur);
+    } else {
+      // Live blur (until the look's blurred copies are ready): half-pixel
+      // steps, and the filter is only rewritten when the step changes.
+      const b = opacity < 0.01 ? s.blur : Math.round(blur * 2) / 2;
+      if (b !== s.blur) {
+        s.blur = b;
+        st.filter = b ? `blur(${b}px)` : '';
+      }
     }
     st.transform = `translate3d(${x.toFixed(2)}px, ${(-bottom).toFixed(2)}px, 0) translateX(-50%) scale(${scale.toFixed(4)})`;
     st.opacity = opacity.toFixed(3);
     st.zIndex = String(z);
     st.visibility = opacity < 0.01 || s.el === this.unzoomBody ? 'hidden' : 'visible';
     st.pointerEvents = opacity < 0.5 ? 'none' : 'auto';
+  }
+
+  /** Blend the two pre-blurred copies nearest this blur (opacity only: no re-blurring). */
+  private mixBlur(s: Body, blur: number): void {
+    const layers: HTMLElement[] = [s.sharp!, ...s.lv!];
+    const b = clamp(blur, 0, BLUR_LEVELS[BLUR_LEVELS.length - 1]);
+    let i = 0;
+    while (i < BLUR_LEVELS.length && BLUR_LEVELS[i] <= b) i++;
+    // layers[i] holds the blur at or just below b; the next one fades in over it
+    const lo = i === 0 ? 0 : BLUR_LEVELS[i - 1];
+    const hi = BLUR_LEVELS[i] ?? lo;
+    const f = hi > lo ? Math.round(((b - lo) / (hi - lo)) * 10) / 10 : 0;
+    const key = `${i}:${f}`;
+    if (key === s.lvKey) return;
+    s.lvKey = key;
+    layers.forEach((layer, j) => {
+      layer.style.opacity = j === i ? '1' : j === i + 1 && f > 0 ? String(f) : '0';
+    });
+  }
+
+  /**
+   * Blur look k once per strength, in idle time, then give each of its bodies
+   * copies to blend between. Canvases are drawn and shown directly (the images
+   * come from another origin, so they can be drawn but not exported).
+   */
+  private async bakeBlur(k: number): Promise<void> {
+    const idle = () => new Promise<void>((ok) => {
+      if ('requestIdleCallback' in window) requestIdleCallback(() => ok(), { timeout: 400 });
+      else setTimeout(ok, 16);
+    });
+    try {
+      await idle();
+      const src = this.bodies[k]?.sharp;
+      const art = src?.parentElement;
+      if (this.ac.signal.aborted || !src || !art || !src.naturalWidth) return;
+      const w = art.offsetWidth;
+      const h = art.offsetHeight;
+      if (!w || !h) return;
+      const bodies = this.bodies.filter((b) => b.a % this.n === k && b.sharp);
+      const sets: HTMLCanvasElement[][] = bodies.map(() => []);
+      for (const level of BLUR_LEVELS) {
+        await idle();
+        if (this.ac.signal.aborted) return;
+        // stronger blurs need fewer pixels: half resolution looks the same
+        const r = level >= 2 ? 0.5 : 1;
+        const master = document.createElement('canvas');
+        master.width = Math.max(1, Math.round(w * r));
+        master.height = Math.max(1, Math.round(h * r));
+        const ctx = master.getContext('2d');
+        if (!ctx) return;
+        ctx.filter = `blur(${level * r}px)`;
+        ctx.drawImage(src, 0, 0, master.width, master.height);
+        // every copy of the look shows the same pixels: copy, don't re-blur
+        sets.forEach((set, j) => {
+          let c = master;
+          if (j > 0) {
+            c = document.createElement('canvas');
+            c.width = master.width;
+            c.height = master.height;
+            c.getContext('2d')?.drawImage(master, 0, 0);
+          }
+          c.className = 'rw__lvl';
+          c.setAttribute('aria-hidden', 'true');
+          c.style.opacity = '0';
+          set.push(c);
+        });
+      }
+      if (this.ac.signal.aborted) return;
+      bodies.forEach((s, j) => {
+        s.sharp!.after(...sets[j]);
+        s.el.style.filter = '';
+        s.blur = 0;
+        s.sharp!.style.transition = 'none';
+        s.lv = sets[j];
+        s.lvKey = '';
+      });
+      this.kick();
+    } catch {
+      // keep the live CSS blur for this look
+    }
   }
 
   private renderAll(): void {
@@ -612,6 +748,12 @@ export class RunwayEngine {
       if (this.reduce) {
         this.cur = this.target;
         this.vel = 0;
+      } else if (this.dragging) {
+        // under the finger: follow it exactly (no spring lag), and keep its
+        // speed so the release continues the motion instead of jolting
+        const v = (this.target - this.cur) / Math.max(dt, 1 / 240);
+        this.vel = this.vel * 0.4 + v * 0.6;
+        this.cur = this.target;
       } else {
         for (let i = 0; i < steps; i++) {
           const acc = -K * (this.cur - this.target) - C * this.vel;
@@ -619,8 +761,9 @@ export class RunwayEngine {
           this.cur += this.vel * h;
         }
       }
-      // at rest once the remaining drift is well under a pixel
-      if (Math.abs(this.cur - this.target) <= SETTLE && Math.abs(this.vel) <= SETTLE) {
+      // at rest once the remaining drift is well under a pixel (never mid-drag)
+      if (this.dragging) settled = false;
+      else if (Math.abs(this.cur - this.target) <= SETTLE && Math.abs(this.vel) <= SETTLE) {
         this.cur = this.target;
         this.vel = 0;
       } else settled = false;
@@ -736,24 +879,52 @@ export class RunwayEngine {
       tick.classList.toggle('is-past', j < i);
     });
 
-    const active = this.panels[i];
-    this.panels.forEach((p, j) => (p.hidden = j !== i));
-    if (!first) {
-      this.panels.forEach((p) => p.classList.remove('is-in'));
-      void active.offsetWidth;
-      active.classList.add('is-in');
+    if (first) {
+      this.panels.forEach((p, j) => (p.hidden = j !== i));
+      this.pieces.textContent = this.panels[i].dataset.rwPiecesText ?? '';
+      this.warmPanels(i);
+    } else {
+      this.schedulePanel(i);
     }
-    this.pieces.textContent = active.dataset.rwPiecesText ?? '';
-    if (!first) this.replay(this.pieces, 'is-swap');
 
     this.clearHot();
     this.restartBar();
   }
 
-  private replay(node: HTMLElement, cls: string): void {
-    node.classList.remove(cls);
-    void node.offsetWidth;
-    node.classList.add(cls);
+  /**
+   * Swap the product panel two frames later, so the ring has already started
+   * moving: the panel's layout and image work then never lands on the frame the
+   * swipe begins. Quick successive swipes collapse into one swap.
+   */
+  private schedulePanel(i: number): void {
+    cancelAnimationFrame(this.panelRaf);
+    this.panelRaf = requestAnimationFrame(() => {
+      this.panelRaf = requestAnimationFrame(() => {
+        this.showPanel(i);
+        // replay the entrance on the next frame (no forced layout in between)
+        this.panelRaf = requestAnimationFrame(() => {
+          this.panels[i].classList.add('is-in');
+          this.pieces.classList.add('is-swap');
+          this.warmPanels(i);
+        });
+      });
+    });
+  }
+
+  private showPanel(i: number): void {
+    this.panels.forEach((p, j) => {
+      p.hidden = j !== i;
+      p.classList.remove('is-in');
+    });
+    this.pieces.textContent = this.panels[i].dataset.rwPiecesText ?? '';
+    this.pieces.classList.remove('is-swap');
+  }
+
+  /** Start loading the neighbouring looks' product photos, so they're ready before a swipe reaches them. */
+  private warmPanels(i: number): void {
+    for (const j of [mod(i + 1, this.n), mod(i - 1, this.n)]) {
+      this.panels[j].querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((img) => (img.loading = 'eager'));
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -799,7 +970,9 @@ export class RunwayEngine {
       id: e.pointerId,
       x0: e.clientX,
       y0: e.clientY,
-      t: this.target,
+      from: Math.round(this.target),
+      xa: e.clientX,
+      ta: this.cur,
       active: false,
       samples: [{ x: e.clientX, time: e.timeStamp }],
     };
@@ -818,6 +991,9 @@ export class RunwayEngine {
     if (!d.active) {
       if (Math.abs(dx) > DRAG_START_PX && Math.abs(dx) > DRAG_AXIS_RATIO * Math.abs(dy)) {
         d.active = true;
+        // grab the ring where it is right now (even mid-turn), so it never jumps
+        d.xa = e.clientX;
+        d.ta = this.cur;
         this.dragging = true;
         this.el.classList.add('is-dragging');
         this.cursor.classList.remove('is-link', 'is-view', 'is-arrow');
@@ -829,10 +1005,12 @@ export class RunwayEngine {
     }
     d.samples.push({ x: e.clientX, time: e.timeStamp });
     if (d.samples.length > 6) d.samples.shift();
-    // one gesture, one look: the ring follows the finger up to the next look and no further
-    const from = Math.round(d.t);
+    // The ring tracks the finger/pointer directly; past the next look it
+    // stretches with resistance (one gesture still lands on one look).
     const gain = e.pointerType === 'mouse' ? DRAG_GAIN_MOUSE : DRAG_GAIN_TOUCH;
-    this.target = clamp(d.t - (dx * gain) / this.unit, from - 1, from + 1);
+    let off = d.ta - ((e.clientX - d.xa) * gain) / this.unit - d.from;
+    if (Math.abs(off) > 1) off = Math.sign(off) * Math.min(DRAG_STRETCH_MAX, 1 + (Math.abs(off) - 1) * DRAG_STRETCH);
+    this.target = d.from + off;
     this.setStill(false);
     this.kick();
   };
@@ -852,7 +1030,7 @@ export class RunwayEngine {
     const b = d.samples[d.samples.length - 1];
     const vx = b.time > a.time ? (b.x - a.x) / (b.time - a.time) : 0; // px per ms
     const dx = e.clientX - d.x0;
-    const from = Math.round(d.t);
+    const from = d.from;
 
     // one swipe or drag, one look (every screen)
     if (Math.abs(dx) > SWIPE_MIN_PX || Math.abs(vx) > SWIPE_MIN_SPEED) this.moveTo(from - (dx > 0 ? 1 : -1));

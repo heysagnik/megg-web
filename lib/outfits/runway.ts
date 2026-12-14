@@ -340,11 +340,16 @@ export function runwayCutouts(gender: Gender, group: string): RunwayCutout[] {
   return RUNWAY_CUTOUTS[gender][group] ?? []
 }
 
-/** Where the cut-outs are served from (Cloudflare R2 bucket, `circularRamp/` folder). */
-const RUNWAY_CDN_BASE = 'https://pub-c1be4f1247d5405a8678960f074cc084.r2.dev/circularRamp'
+/** Where the cut-outs are stored: the Cloudflare R2 bucket, `circularRamp/` folder. */
+export const RUNWAY_IMAGE_ORIGIN = 'https://pub-c1be4f1247d5405a8678960f074cc084.r2.dev/circularRamp'
 
+/**
+ * Pages load the cut-outs from the site itself (`app/runway/[...path]/route.ts`
+ * fetches them from the bucket): same HTTP/2 connection as the page, edge-cached,
+ * and cached by browsers for a year. Bump `v` when replacing an image.
+ */
 export function runwayCutoutSrc(gender: Gender, group: string, cutout: RunwayCutout): string {
-  return `${RUNWAY_CDN_BASE}/${gender}/${encodeURIComponent(group)}/${cutout.id}.webp?v=${cutout.v}`
+  return `/runway/${gender}/${encodeURIComponent(group)}/${cutout.id}.webp?v=${cutout.v}`
 }
 
 /**

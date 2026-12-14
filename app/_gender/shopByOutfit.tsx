@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import { getOutfitsByGroup, type Gender } from '@/lib/api'
 import { occasionPath, shopByOutfitPath, summariseOccasions } from '@/lib/outfits/occasions'
-import { occasionCoverOutfitId } from '@/lib/outfits/runway'
+import { occasionCoverOutfitId, runwayCutoutSrc, runwayCutouts } from '@/lib/outfits/runway'
+import { OUTFIT_RUNWAY_LOOKS } from '@/lib/constants'
 import { getCdnImageUrl } from '@/lib/image'
 import { SITE_URL } from '@/lib/seo/jsonld'
 import OccasionCard from '@/components/outfits/OccasionCard'
+import RunwayPrefetch from '@/components/outfits/RunwayPrefetch'
 import ScrollToTop from '@/components/outfits/ScrollToTop'
 
 const GENDER_LABEL: Record<Gender, string> = { men: 'Men', women: 'Women' }
@@ -31,6 +33,11 @@ export default async function ShopByOutfitContent({ gender }: { gender: Gender }
     const outfit = id ? byId.get(id) : undefined
     return outfit?.model_image ? getCdnImageUrl(outfit.model_image) : fallback
   }
+  // The occasion's runway images, loaded in the background so its page opens ready.
+  const runwayImages = (group: string) =>
+    runwayCutouts(gender, group)
+      .slice(0, OUTFIT_RUNWAY_LOOKS)
+      .map((cutout) => runwayCutoutSrc(gender, group, cutout))
 
   return (
     <main className="mx-auto w-full max-w-[var(--container-max)] px-[var(--container-px)] pt-4 pb-20 sm:pt-6 lg:pb-28">
@@ -62,13 +69,15 @@ export default async function ShopByOutfitContent({ gender }: { gender: Gender }
         >
           {occasions.map((occasion, index) => (
             <li key={occasion.group}>
-              <OccasionCard
-                occasion={occasion}
-                index={index}
-                href={occasionPath(gender, occasion.group)}
-                photo={coverPhoto(occasion.group, occasion.cover)}
-                priority={index < 4}
-              />
+              <RunwayPrefetch images={runwayImages(occasion.group)}>
+                <OccasionCard
+                  occasion={occasion}
+                  index={index}
+                  href={occasionPath(gender, occasion.group)}
+                  photo={coverPhoto(occasion.group, occasion.cover)}
+                  priority={index < 4}
+                />
+              </RunwayPrefetch>
             </li>
           ))}
         </ul>

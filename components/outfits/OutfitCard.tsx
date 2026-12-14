@@ -27,6 +27,7 @@ export default function OutfitCard({ outfit, priority = false }: Props) {
           width={1023}
           height={1490}
           loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? undefined : 'low'}
           decoding="async"
           draggable={false}
           className="pointer-events-none block h-full w-full object-cover object-center transition-transform duration-700 ease-out sm:group-hover:scale-[1.04]"
