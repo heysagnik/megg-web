@@ -42,14 +42,17 @@ interface Props {
   className?: string;
   style?: CSSProperties;
   priority?: boolean;
+  /** grid cell: mark the shelf, shoe and its reflections for the entrance (useShowroomIntro) */
+  intro?: boolean;
 }
 
 export const DisplayStage = forwardRef<HTMLImageElement, Props>(function DisplayStage(
-  { category, lit = false, quality = "thumb", hideShoe = false, className, style, priority },
+  { category, lit = false, quality = "thumb", hideShoe = false, className, style, priority, intro = false },
   shoeRef,
 ) {
   const g = stageGeometry(category);
   const src = g ? (quality === "full" ? g.src : g.thumb) : "";
+  const anim = (part: "shelf" | "shoe" | "echo") => (intro ? { "data-sr-anim": part } : null);
 
   return (
     <div
@@ -58,7 +61,7 @@ export const DisplayStage = forwardRef<HTMLImageElement, Props>(function Display
       style={{ ...(g ? ({ "--pad-y": g.padY } as CSSProperties) : null), ...style }}
     >
       <div className={styles.pool} aria-hidden />
-      <div className={styles.zone}>
+      <div className={styles.zone} {...anim("shoe")}>
         {g ? (
           <img
             ref={shoeRef}
@@ -80,7 +83,7 @@ export const DisplayStage = forwardRef<HTMLImageElement, Props>(function Display
         )}
       </div>
 
-      <div className={styles.slab} aria-hidden>
+      <div className={styles.slab} aria-hidden {...anim("shelf")}>
         <div className={styles.top}>
           <svg className={styles.topEdges} viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden>
             <line x1="4.5" y1="0" x2="95.5" y2="0" stroke="rgba(236,252,246,0.85)" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
@@ -89,15 +92,15 @@ export const DisplayStage = forwardRef<HTMLImageElement, Props>(function Display
           </svg>
           {g && !hideShoe && (
             <>
-              <div className={styles.footprint} style={{ width: `${g.widthPct * 0.95}%` }} />
-              <img src={src} alt="" className={styles.reflection} style={{ width: `${g.widthPct}%` }} decoding="async" draggable={false} />
-              <div className={styles.contact} style={{ width: `${g.widthPct * 0.9}%` }} />
+              <div className={styles.footprint} style={{ width: `${g.widthPct * 0.95}%` }} {...anim("echo")} />
+              <img src={src} alt="" className={styles.reflection} style={{ width: `${g.widthPct}%` }} decoding="async" draggable={false} {...anim("echo")} />
+              <div className={styles.contact} style={{ width: `${g.widthPct * 0.9}%` }} {...anim("echo")} />
             </>
           )}
         </div>
         <div className={styles.front}>
           {g && !hideShoe && (
-            <img src={src} alt="" className={styles.edgeReflection} style={{ width: `${g.widthPct}%` }} decoding="async" draggable={false} />
+            <img src={src} alt="" className={styles.edgeReflection} style={{ width: `${g.widthPct}%` }} decoding="async" draggable={false} {...anim("echo")} />
           )}
           <div className={styles.innerGlow} />
           <div className={styles.led} />

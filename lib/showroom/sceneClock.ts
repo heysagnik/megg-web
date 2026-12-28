@@ -1,32 +1,56 @@
+
 /**
- * The 3D wall renders on demand: frames are drawn only while something is moving (pointer,
- * scroll, a camera move, a glow fading) and for a short tail after, then the GPU rests. Anything
- * outside the scene that changes what it shows calls `wake()`.
+ * The 3D wall renders on demand: frames are drawn only while something is moving
+ * and for a short tail after, then the GPU rests.
  */
+
 let handler: ((ms: number) => void) | null = null;
-let waiting: (() => void)[] = [];
+
+type WaitingFrame = {
+  resolve: () => void;
+  timeout: ReturnType<typeof setTimeout>;
+};
+
+let waiting: WaitingFrame[] = [];
 
 export const sceneClock = {
-  /** keep rendering for at least `ms` */
+  /** Keep rendering for at least `ms`. */
   wake(ms = 1600) {
     handler?.(ms);
   },
+
   setHandler(fn: ((ms: number) => void) | null) {
     handler = fn;
   },
-  /** Resolves once the scene has drawn a frame (so the camera's matrices are current). */
+
+  /** Resolves once the scene draws a frame, with an 800ms fallback. */
   rendered(): Promise<void> {
     return new Promise((resolve) => {
-      waiting.push(resolve);
+      let entry: WaitingFrame;
+
+      entry = {
+        resolve,
+        timeout: setTimeout(() => {
+          waiting = waiting.filter((item) => item !== entry);
+          resolve();
+        }, 800),
+      };
+
+      waiting.push(entry);
       handler?.(500);
-      setTimeout(resolve, 800); // never hang if the scene isn't up yet
     });
   },
-  /** called by the scene after each frame */
+
+  /** Called by the scene after each frame. */
   frameDone() {
     if (!waiting.length) return;
-    const w = waiting;
+
+    const entries = waiting;
     waiting = [];
-    w.forEach((r) => r());
+
+    entries.forEach(({ resolve, timeout }) => {
+      clearTimeout(timeout);
+      resolve();
+    });
   },
 };

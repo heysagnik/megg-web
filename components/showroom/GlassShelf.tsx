@@ -12,6 +12,7 @@
  *   - a faint physical-material box for live environment glints
  *   - hover/focus: warm-white LED line along the bottom arris + warm ends; the spill on the wall
  *     is drawn by the wall shader (ShowroomEnvironment)
+ *   - entrance: fades in and widens from the centre (wallIntro, see lib/showroom/showroomIntro.ts)
  */
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -20,6 +21,7 @@ import * as THREE from "three";
 import { colours, showroomConfig } from "@/lib/showroom/showroomConfig";
 import { glowStore } from "@/lib/showroom/glowStore";
 import { dim } from "@/lib/showroom/interactionStore";
+import { INTRO, wallIntro } from "@/lib/showroom/showroomIntro";
 import { glassEndTexture, glassFrontTexture, glassTopTexture, glowSpillTexture } from "./three/canvasTextures";
 
 interface Props {
@@ -47,6 +49,7 @@ export function GlassShelf({ index, position }: Props) {
   const innerMat = useRef<THREE.MeshBasicMaterial>(null);
   const spill = glowSpillTexture();
   const glassMat = useRef<THREE.MeshPhysicalMaterial>(null);
+  const slab = useRef<THREE.Group>(null);
 
   const tints = useMemo(
     () => ({ white: new THREE.Color("#ffffff"), warm: new THREE.Color("#fff0dc"), mix: new THREE.Color() }),
@@ -56,7 +59,9 @@ export function GlassShelf({ index, position }: Props) {
   useFrame(() => {
     const g = glowStore.current[index] ?? 0;
     const d = dim[index] ?? 0;
-    const fade = 1 - 0.6 * d;
+    const shown = wallIntro.items[index]?.shelf ?? 1;
+    if (slab.current) slab.current.scale.x = wallIntro.motion ? INTRO.item.shelfScaleFrom + (1 - INTRO.item.shelfScaleFrom) * shown : 1;
+    const fade = (1 - 0.6 * d) * shown;
     faceMats.current.forEach((m) => {
       if (m) m.opacity = fade;
     });
@@ -68,7 +73,10 @@ export function GlassShelf({ index, position }: Props) {
     if (glowMat.current) glowMat.current.opacity = g * fade;
     if (haloMat.current) haloMat.current.opacity = 0.75 * g * fade;
     if (innerMat.current) innerMat.current.opacity = 0.55 * g * fade;
-    if (glassMat.current) glassMat.current.envMapIntensity = (1.2 + 0.6 * g) * fade;
+    if (glassMat.current) {
+      glassMat.current.envMapIntensity = (1.2 + 0.6 * g) * fade;
+      glassMat.current.opacity = 0.06 * shown;
+    }
   });
 
   const [x, y, z] = position;
@@ -78,7 +86,7 @@ export function GlassShelf({ index, position }: Props) {
   };
 
   return (
-    <group position={[x, y - h / 2, z]}>
+    <group ref={slab} position={[x, y - h / 2, z]}>
       {/* Stencil: the top surface, so reflections are clipped to the glass */}
       <Mask id={shelfMaskId(index)} position={[0, h / 2, 0]} rotation-x={-Math.PI / 2} renderOrder={0}>
         <planeGeometry args={[width, depth]} />

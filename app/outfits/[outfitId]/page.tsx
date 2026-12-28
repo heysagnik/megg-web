@@ -5,13 +5,18 @@ import { collectionPageLd, SITE_URL } from '@/lib/seo/jsonld'
 import JsonLd from '@/components/seo/JsonLd'
 import { getCdnImageUrl } from '@/lib/image'
 import ProductCard from '@/components/product/ProductCard'
+import ScrollToTop from '@/components/outfits/ScrollToTop'
 
 type Props = { params: Promise<{ outfitId: string }> }
+
+/** The outfits API is gender-scoped (defaults to men): fall back to women's outfits. */
+const findOutfit = (id: string) =>
+  getOutfit(id).catch(() => getOutfit(id, { gender: 'women' }))
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { outfitId } = await params
   const url = `${SITE_URL}/outfits/${outfitId}`
-  const outfit = await getOutfit(outfitId).catch(() => null)
+  const outfit = await findOutfit(outfitId).catch(() => null)
 
   if (!outfit) {
     return {
@@ -51,7 +56,7 @@ export default async function OutfitPage({ params }: Props) {
 
   let outfit
   try {
-    outfit = await getOutfit(outfitId)
+    outfit = await findOutfit(outfitId)
   } catch {
     notFound()
   }
@@ -75,33 +80,35 @@ export default async function OutfitPage({ params }: Props) {
   return (
     <>
       <JsonLd data={jsonLd} />
+      <ScrollToTop />
       <article className="bg-white md:flex md:items-start">
 
-        {/* Outfit banner — full-bleed on mobile, sticky column on desktop */}
-        <div className="w-full md:w-[34%] lg:w-[32%] shrink-0 md:sticky md:top-0 md:h-screen">
-          <div className="relative w-full h-full overflow-hidden bg-[#f2efea] aspect-[2/3] sm:aspect-[4/3] md:aspect-auto">
+        {/* Outfit banner — the whole look (head to shoes) on every screen, in the same 2:3
+            frame as the outfit cards: full width on phones, a sticky column below the
+            header on larger screens sized so the photo fits the viewport (centred with
+            breathing room on laptops). Wider photos only lose plain backdrop at the sides. */}
+        <div className="w-full shrink-0 md:sticky md:top-[var(--header-height)] md:w-[min(50vw,calc((100svh-var(--header-height))*2/3))] lg:flex lg:h-[calc(100svh-var(--header-height))] lg:w-[min(46vw,calc((100svh-var(--header-height)-4rem)*2/3+4rem))] lg:items-center lg:justify-center lg:p-8">
+          <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#e6e4e1]">
             {outfit.model_image ? (
               <img
                 src={outfit.model_image}
                 alt={outfit.name}
-                width={1600}
-                height={900}
+                width={1024}
+                height={1536}
                 loading="eager"
                 fetchPriority="high"
-                className="absolute inset-0 w-full h-full object-cover md:object-center"
+                className="block h-full w-full object-cover object-center"
               />
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-neutral-400 text-sm">
+              <div className="flex h-full w-full items-center justify-center text-sm text-neutral-400">
                 Image not available
               </div>
             )}
-            {/* Subtle gradient for text legibility if overlaying elements later */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent pointer-events-none" />
           </div>
         </div>
 
         {/* Shop the look */}
-        <div className="w-full md:w-[66%] lg:w-[68%] px-[var(--container-px)] py-12 md:py-16 lg:py-20 md:px-2xl">
+        <div className="w-full min-w-0 md:flex-1 px-[var(--container-px)] py-12 md:py-16 lg:py-20 md:px-2xl">
           
           <p className="text-label text-muted uppercase tracking-[0.1em] mb-2">
             {products.length} {products.length === 1 ? 'Item' : 'Items'}

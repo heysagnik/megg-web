@@ -1,0 +1,46 @@
+/*
+ * Footwear showroom entrance (timings: lib/showroom/showroomIntro.ts; played by
+ * components/showroom/hooks/useShowroomIntro.ts).
+ *
+ * While the entrance is still to play, its parts are hidden from the very first paint (also in
+ * the server-rendered page), with their space kept, so nothing flashes or shifts. Each part is
+ * handed back (data-sr-shown) once its own animation has finished.
+ */
+[data-sr-intro="pending"] [data-sr-anim]:not([data-sr-shown]) {
+  opacity: 0;
+}
+/* Shelves, shoes and labels need nothing more: a running animation gets its own GPU layer
+   for its duration, so its filters and masks are drawn once and only moved / faded. The heading
+   lines and the arc's glow are promoted ahead of time: their first frame is the busiest. */
+[data-sr-intro="pending"] :is([data-sr-anim="eyebrow"], [data-sr-anim="title"], [data-sr-anim="subtitle"]):not([data-sr-shown]) {
+  will-change: opacity, transform, filter;
+}
+[data-sr-intro="pending"] [data-sr-anim="arc-glow"]:not([data-sr-shown]) {
+  will-change: opacity;
+}
+/* the arc line is redrawn as it grows: on its own layer, so the blurred glow under it is never repainted */
+[data-sr-intro="pending"] [data-sr-layer="arc-line"] {
+  will-change: transform;
+}
+
+/* After the entrance the arc's glow breathes very softly (opacity only: drawn by the compositor) */
+@keyframes sr-arc-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: var(--sr-pulse-min, 0.85);
+  }
+}
+[data-sr-intro="done"] [data-sr-anim="arc-glow"],
+[data-sr-intro] [data-sr-anim="arc-glow"][data-sr-shown] {
+  animation: sr-arc-breathe var(--sr-pulse-period, 5s) ease-in-out infinite;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sr-intro] [data-sr-anim="arc-glow"] {
+    animation: none;
+  }
+}

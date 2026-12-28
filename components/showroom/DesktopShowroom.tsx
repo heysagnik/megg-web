@@ -19,7 +19,11 @@ import { SelectedShoeView } from "./SelectedShoeView";
 import { CategoryBrowser } from "./CategoryBrowser";
 import type { CategoryNavigationHandle } from "./CategoryNavigation";
 import { stageGeometry } from "./mobile/DisplayStage";
-import { categories } from "@/lib/showroom/catalog";
+import { activeLayout, categories } from "@/lib/showroom/catalog";
+import { computeShelfSlots } from "@/lib/showroom/showroomLayout";
+import { wallIntro } from "@/lib/showroom/showroomIntro";
+import { introStyle, playWallIntro, useIntroState } from "@/components/showroom/hooks/useShowroomIntro";
+import { prefersReducedMotion } from "@/components/showroom/hooks/useShowroomAnimation";
 import { pushStep, replaceStep } from "@/lib/showroom/history";
 import { projector } from "@/lib/showroom/projector";
 import { sceneClock } from "@/lib/showroom/sceneClock";
@@ -38,6 +42,32 @@ export function DesktopShowroom({ catalogId, initialShelf = null }: { catalogId:
   usePanControls(stage);
   const canvasWrap = useRef<HTMLDivElement>(null);
   const focused = useSyncExternalStore(interactionStore.subscribe, interactionStore.getFocused, () => null);
+
+  /* ---------- Entrance (every time the showroom opens; not behind a deep-linked category page) ---------- */
+  const [intro, setIntro] = useIntroState(deepLinked);
+  /** the scene has drawn its first frame with the wall's items hidden: safe to show the canvas */
+  const [armed, setArmed] = useState(intro === "done");
+  useLayoutEffect(() => {
+    if (intro !== "pending") return;
+    // a scene kept from the home page still shows its last frame: hide its items, redraw, then show
+    wallIntro.hideAll(!prefersReducedMotion());
+    let live = true;
+    void sceneClock.rendered().then(() => live && setArmed(true));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (intro !== "pending" || !ready || !armed || !stage.current) return;
+    return playWallIntro({
+      root: stage.current,
+      slots: computeShelfSlots(),
+      rowCounts: activeLayout.rows,
+      keepDrawing: (ms) => sceneClock.wake(ms),
+      onDone: () => setIntro("done"),
+    });
+  }, [intro, ready, armed, setIntro]);
 
   // Camera transition progress (no image effects: the wall stays sharp while zooming out)
   const onTransition = useCallback((phase: "in" | "out", p: number) => {
@@ -348,13 +378,14 @@ export function DesktopShowroom({ catalogId, initialShelf = null }: { catalogId:
     <div
       ref={stage}
       className="fixed inset-x-0 bottom-0 top-[var(--header-height,52px)] z-[95] w-full touch-none select-none overflow-hidden bg-sr-paper text-sr-ink"
-      style={{ visibility: deepLinked ? "hidden" : undefined }}
+      style={{ ...introStyle, visibility: deepLinked ? "hidden" : undefined }}
+      data-sr-intro={intro}
       inert={shellHidden}
       aria-label="Shoe showroom wall"
     >
       <div
         ref={canvasWrap}
-        className={`absolute inset-0 transition-opacity duration-700 ease-out ${ready ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 transition-opacity duration-700 ease-out ${ready && armed ? "opacity-100" : "opacity-0"}`}
       >
       </div>
 

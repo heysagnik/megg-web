@@ -35,6 +35,8 @@ import { ShowroomHeading } from "./ShowroomHeading";
 import { ZoomOverlay, type ZoomOverlayHandle } from "./mobile/ZoomOverlay";
 import type { CategoryNavigationHandle } from "./CategoryNavigation";
 import { CategoryBrowser } from "./CategoryBrowser";
+import { INTRO } from "@/lib/showroom/showroomIntro";
+import { introStyle, playGridIntro, useIntroState } from "./hooks/useShowroomIntro";
 
 type Phase = "grid" | "zoom" | "category";
 type Dir = "left" | "right" | "up" | "down";
@@ -117,14 +119,29 @@ export function MobileShowroom({ columns: columnsProp, desktopHidden = false, in
       img.src = src; // same request as the <img> on the wall: served once, from cache
       return img.decode().catch(() => {});
     });
-    // never hold the shelves empty for long on a slow connection: show what's there after 1.2 s
-    const cap = new Promise((r) => setTimeout(r, 1200));
+    // never hold the shelves empty for long on a slow connection: show what's there after 1.5 s
+    const cap = new Promise((r) => setTimeout(r, INTRO.preloadMaxMs));
     void Promise.race([Promise.all(decoded), cap]).then(() => live && setShoesIn(true));
     return () => {
       live = false;
     };
   }, []);
+
+  /* ---------- Entrance (every time the showroom opens): heading, then the grid row by row as it comes into view ---------- */
+  const [intro, setIntro] = useIntroState(deepLinked);
+  useEffect(() => {
+    // waits for the shoe photos, and for the screen size (a laptop swaps this layout out first)
+    if (intro !== "pending" || !shoesIn || desktopHidden || !shell.current) return;
+    return playGridIntro({
+      root: shell.current,
+      scroller: shell.current,
+      cells: cells.current.filter((c): c is HTMLButtonElement => !!c),
+      columns,
+      onDone: () => setIntro("done"),
+    });
+  }, [intro, shoesIn, desktopHidden, columns, setIntro]);
   const grid = useRef<HTMLElement>(null);
+  const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const header = useRef<HTMLElement>(null);
   const cellStages = useRef<(HTMLDivElement | null)[]>([]);
   const cellShoes = useRef<(HTMLImageElement | null)[]>([]);
@@ -542,7 +559,8 @@ export function MobileShowroom({ columns: columnsProp, desktopHidden = false, in
         className={`fixed inset-x-0 bottom-0 top-[var(--header-height,52px)] z-[95] overflow-x-hidden bg-sr-wall text-sr-ink ${
           phaseState === "grid" && !zoomUi ? "overflow-y-auto" : "overflow-y-hidden"
         } ${desktopHidden ? "lg:hidden" : ""}`}
-        style={{ visibility: deepLinked ? "hidden" : undefined, overscrollBehavior: "contain" }}
+        style={{ ...introStyle, visibility: deepLinked ? "hidden" : undefined, overscrollBehavior: "contain" }}
+        data-sr-intro={intro}
         inert={shellHidden}
       >
         <ShowroomGlow />
@@ -563,6 +581,9 @@ export function MobileShowroom({ columns: columnsProp, desktopHidden = false, in
           {categories.map((c, i) => (
             <button
               key={c.slug}
+              ref={(el) => {
+                cells.current[i] = el;
+              }}
               type="button"
               onClick={() => (phase.current === "grid" ? openZoom(i) : undefined)}
               onPointerDown={() => setPressed(i)}
@@ -590,14 +611,18 @@ export function MobileShowroom({ columns: columnsProp, desktopHidden = false, in
                   hideShoe={hiddenCell === i}
                   quality={sharp === i ? "full" : "thumb"}
                   priority={i < 4}
+                  intro
                 />
               </div>
               <span
-                className={`mt-3.5 block w-full truncate text-center font-sr text-[15px] font-semibold normal-case tracking-[0.01em] text-white/90 transition-opacity duration-300 md:text-[17px] ${
+                className={`mt-3.5 block w-full text-center font-sr text-[15px] font-semibold normal-case tracking-[0.01em] text-white/90 transition-opacity duration-300 md:text-[17px] ${
                   zoomed ? "opacity-0" : ""
                 }`}
               >
-                {c.label}
+                {/* the entrance moves this inner line, so the zoom fade above keeps working */}
+                <span data-sr-anim="label" className="block truncate">
+                  {c.label}
+                </span>
               </span>
             </button>
           ))}

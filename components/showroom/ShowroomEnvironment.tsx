@@ -15,6 +15,7 @@ import { colours, showroomConfig } from "@/lib/showroom/showroomConfig";
 import type { ShelfSlot } from "@/lib/showroom/showroomLayout";
 import { glowStore } from "@/lib/showroom/glowStore";
 import { focusAmount, interactionStore } from "@/lib/showroom/interactionStore";
+import { wallIntro } from "@/lib/showroom/showroomIntro";
 
 const MAX_SHELVES = 16;
 
@@ -32,6 +33,7 @@ const fragment = /* glsl */ `
   uniform vec3 uShadow;
   uniform vec3 uGlow;
   uniform vec3 uShelves[${MAX_SHELVES}]; // x, y(top surface), glow 0..1
+  uniform float uShelfIn[${MAX_SHELVES}]; // entrance: 0 = shelf not there yet (no shadow, no light), 1 = in place
   uniform int uCount;
   uniform float uShelfWidth;
   uniform vec3 uFocus; // x, y of focused shelf, amount 0..1
@@ -66,6 +68,7 @@ const fragment = /* glsl */ `
     for (int i = 0; i < ${MAX_SHELVES}; i++) {
       if (i >= uCount) break;
       vec3 s = uShelves[i];
+      float present = uShelfIn[i];
       vec2 d = p - s.xy;
 
       // Warm downlight wash centred just above each shelf
@@ -73,16 +76,16 @@ const fragment = /* glsl */ `
 
       // Soft shadow the glass casts on the wall directly below it
       float under = gauss(d - vec2(0.0, -0.045), vec2(uShelfWidth * 0.5, 0.05));
-      shade += under;
+      shade += under * present;
 
       // Light refracted through the slab lands as a faint green-white line just under its shadow
       float caustic = gauss(d - vec2(0.0, -0.034), vec2(uShelfWidth * 0.46, 0.005));
-      col += vec3(0.30, 0.42, 0.37) * caustic * 0.07;
+      col += vec3(0.30, 0.42, 0.37) * caustic * 0.07 * present;
 
       // Light spill: hugs the underside, spreads down and slightly sideways
       float spill = gauss(d - vec2(0.0, -0.05), vec2(uShelfWidth * 0.62, 0.09));
       float core  = gauss(d - vec2(0.0, -0.016), vec2(uShelfWidth * 0.5, 0.018));
-      glowAmt += s.z * (spill * 0.42 + core * 0.6);
+      glowAmt += s.z * present * (spill * 0.42 + core * 0.6);
     }
 
     col *= (1.0 - uPoolGain * 0.45) + uPoolGain * clamp(pools, 0.0, 1.4);
@@ -122,6 +125,7 @@ export function ShowroomEnvironment({ slots }: { slots: ShelfSlot[] }) {
       uShadow: { value: srgbVector(colours.wallShadow) },
       uGlow: { value: srgbVector(colours.glow) },
       uShelves: { value: shelves },
+      uShelfIn: { value: Array.from({ length: MAX_SHELVES }, () => 1) },
       uCount: { value: Math.min(slots.length, MAX_SHELVES) },
       uShelfWidth: { value: shelf.width },
       uFocus: { value: new THREE.Vector3(0, 0, 0) },
@@ -137,8 +141,10 @@ export function ShowroomEnvironment({ slots }: { slots: ShelfSlot[] }) {
     if (f !== null && slots[f]) uniforms.uFocus.value.set(slots[f].position[0], slots[f].position[1], 0);
     uniforms.uFocus.value.z = focusAmount.current;
     const shelves = uniforms.uShelves.value;
+    const shelfIn = uniforms.uShelfIn.value;
     for (let i = 0; i < slots.length && i < MAX_SHELVES; i++) {
       shelves[i].z = glowStore.current[i];
+      shelfIn[i] = wallIntro.items[i]?.shelf ?? 1;
     }
   });
 

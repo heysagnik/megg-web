@@ -8,7 +8,8 @@
  *
  * Photos are rendered unlit (MeshBasicMaterial, toneMapped=false) so the product's real
  * colours are reproduced exactly. Hover lift/scale and focus dimming are eased per frame
- * from interactionStore — no React re-renders.
+ * from interactionStore — no React re-renders. On the wall's entrance the shoe fades in and
+ * lowers onto its shelf (wallIntro, see lib/showroom/showroomIntro.ts).
  */
 import { Component, Suspense, use, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
@@ -18,6 +19,7 @@ import { localShowroomCopy, type Category, type ShoeView } from "@/lib/showroom/
 import { colours, showroomConfig } from "@/lib/showroom/showroomConfig";
 import { dim, hiddenShoe, interactionStore, lift } from "@/lib/showroom/interactionStore";
 import { sceneClock } from "@/lib/showroom/sceneClock";
+import { INTRO, wallIntro, worldPerPixel } from "@/lib/showroom/showroomIntro";
 import { placeholderTexture, radialBlobTexture } from "./three/canvasTextures";
 import { shelfMaskId } from "./GlassShelf";
 
@@ -94,7 +96,9 @@ const reflectionFragment = /* glsl */ `
   }
 `;
 
-const LIFT = { y: 0.008, scale: 0.04 };
+/** Hover: the shoe rises INTRO.hoverLiftPx on screen and grows a little. */
+const LIFT = { scale: 0.04 };
+const _shoeWorld = new THREE.Vector3();
 
 /**
  * Light from the shoe enters the slab's top and bounces off its inner faces, so thick glass shows a
@@ -282,9 +286,18 @@ function ImageShoe({
     [texture, planeH, centreY],
   );
 
-  useFrame(() => {
+  useFrame(({ camera, size }) => {
     const l = lift[index];
     const d = dim[index];
+    const shown = wallIntro.items[index]?.shoe ?? 1;
+    // pixel-sized moves (hover lift, entrance drop) converted at this shoe's distance from the camera
+    let px = 0;
+    if (shoe.current) {
+      shoe.current.parent?.getWorldPosition(_shoeWorld);
+      px = worldPerPixel((camera as THREE.PerspectiveCamera).fov, camera.position.distanceTo(_shoeWorld), size.height);
+    }
+    const drop = wallIntro.motion ? INTRO.item.shoeDropPx * px * (1 - shown) : 0;
+    const rise = INTRO.hoverLiftPx * px * l + drop;
     // While its flying copy is on screen the shoe (and its reflections) leave the shelf
     const here = hiddenShoe.index !== index;
     if (shoe.current) shoe.current.visible = here;
@@ -293,23 +306,26 @@ function ImageShoe({
     const s = 1 + LIFT.scale * l;
     if (shoe.current) {
       shoe.current.scale.setScalar(s);
-      shoe.current.position.y = LIFT.y * l;
+      shoe.current.position.y = rise;
     }
     if (mirror.current) {
       // the reflection follows the shoe: mirrored lift goes down
       mirror.current.scale.set(s, -s, s);
-      mirror.current.position.y = -centreY * s - LIFT.y * l;
+      mirror.current.position.y = -centreY * s - rise;
     }
-    if (shoeMat.current) shoeMat.current.color.copy(WHITE).lerp(DIM_COLOUR, d * 0.85);
+    if (shoeMat.current) {
+      shoeMat.current.color.copy(WHITE).lerp(DIM_COLOUR, d * 0.85);
+      shoeMat.current.opacity = shown;
+    }
     // Lifted shoe: tighter shadow fades slightly, wide shadow spreads + darkens (higher, softer light)
-    if (shadowWide.current) shadowWide.current.opacity = (0.55 - 0.15 * l) * (1 - 0.5 * d);
+    if (shadowWide.current) shadowWide.current.opacity = (0.55 - 0.15 * l) * (1 - 0.5 * d) * shown;
     if (shadowTight.current) {
       // contact line: what makes the sole read as resting on the glass; it vanishes on lift
       shadowTight.current.scale.set(1 - 0.1 * l, 1, 1);
-      (shadowTight.current.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - l);
+      (shadowTight.current.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - l) * shown;
     }
-    reflection.uniforms.uStrength.value = (0.9 - 0.25 * l) * (1 - 0.6 * d);
-    edge.uniforms.uStrength.value = (0.45 - 0.2 * l) * (1 - 0.7 * d);
+    reflection.uniforms.uStrength.value = (0.9 - 0.25 * l) * (1 - 0.6 * d) * shown;
+    edge.uniforms.uStrength.value = (0.45 - 0.2 * l) * (1 - 0.7 * d) * shown;
   });
 
   const blob = radialBlobTexture();
@@ -356,7 +372,7 @@ function PlaceholderCard({ index, label }: { index: number; label: string }) {
   const w = 0.26;
   const h = w / 2;
   useFrame(() => {
-    if (mat.current) mat.current.opacity = 1 - 0.7 * dim[index];
+    if (mat.current) mat.current.opacity = (1 - 0.7 * dim[index]) * (wallIntro.items[index]?.shoe ?? 1);
   });
   return (
     <mesh position={[0, h / 2 + 0.012, 0]} renderOrder={1}>

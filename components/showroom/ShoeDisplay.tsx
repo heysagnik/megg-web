@@ -18,6 +18,7 @@ import { panStore } from "@/lib/showroom/panStore";
 import { GlassShelf } from "./GlassShelf";
 import { ShoeProduct, shoeFootprint } from "./ShoeProduct";
 import { labelTexture } from "./three/canvasTextures";
+import { INTRO, wallIntro, worldPerPixel } from "@/lib/showroom/showroomIntro";
 
 interface Props {
   slot: ShelfSlot;
@@ -36,15 +37,24 @@ function ShoeDisplayImpl({ slot, index }: Props) {
   const { category } = slot;
   const label = labelTexture(category.order, category.label, colours.label);
   const labelMat = useRef<THREE.MeshBasicMaterial>(null);
+  const labelMesh = useRef<THREE.Mesh>(null);
   const labelWidth = 0.44;
   const { width: shelfW, depth } = showroomConfig.shelf;
   const { height: shoeH } = useMemo(() => shoeFootprint(category), [category]);
 
   const unit = useRef<THREE.Group>(null);
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size }) => {
     // Wall lettering is for browsing the wall; it steps back entirely in focus mode
-    if (labelMat.current) labelMat.current.opacity = Math.max(0, 1 - focusAmount.current * 2);
+    const shown = wallIntro.items[index]?.label ?? 1;
+    if (labelMat.current) labelMat.current.opacity = Math.max(0, 1 - focusAmount.current * 2) * shown;
+    // entrance: the name rises into place (pixel distance converted at this shelf's depth)
+    if (labelMesh.current) {
+      const below = wallIntro.motion && shown < 1
+        ? INTRO.item.labelRisePx * (1 - shown) * worldPerPixel((camera as THREE.PerspectiveCamera).fov, camera.position.z - z, size.height)
+        : 0;
+      labelMesh.current.position.y = LABEL_DROP - below;
+    }
 
     // Every row is seen from the same gentle angle above, even rows higher than the camera:
     // tilt the unit by the difference between that angle and the real one. Without this the
@@ -102,7 +112,7 @@ function ShoeDisplayImpl({ slot, index }: Props) {
 
         {/* Name, centred under the slab's front edge at the same gap on every shelf: it sits in the
             slab's own plane and moves with it, so perspective can't push it off-centre */}
-        <mesh position={[0, LABEL_DROP, depth / 2 + 0.004]} raycast={() => null} renderOrder={5}>
+        <mesh ref={labelMesh} position={[0, LABEL_DROP, depth / 2 + 0.004]} raycast={() => null} renderOrder={5}>
           <planeGeometry args={[labelWidth, labelWidth * (96 / 1024)]} />
           <meshBasicMaterial ref={labelMat} map={label} transparent toneMapped={false} depthWrite={false} />
         </mesh>

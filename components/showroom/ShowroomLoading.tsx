@@ -9,6 +9,7 @@
 import { usePathname } from "next/navigation";
 import type { Gender } from "@/lib/api";
 import { findShowroomCatalog } from "@/lib/showroom/catalog";
+import { introStyle } from "@/lib/showroom/showroomIntro";
 import { ShowroomGlow } from "./ShowroomGlow";
 import { ShowroomHeading } from "./ShowroomHeading";
 
@@ -19,12 +20,15 @@ export function isShowroomPath(pathname: string | null): boolean {
   return !!findShowroomCatalog(gender, decodeURIComponent(m[2]));
 }
 
-/** The showroom's empty dark stage: backdrop, glow and heading (no shelves yet). */
+/** The showroom's empty dark stage, shown while the page loads. Glow and heading stay hidden
+ *  too: the showroom's entrance brings them in once it opens. */
 export function ShowroomBackdrop() {
   return (
     <div
       aria-hidden
       className="fixed inset-x-0 bottom-0 top-[var(--header-height,52px)] z-[95] overflow-hidden bg-sr-wall"
+      data-sr-intro="pending"
+      style={introStyle}
     >
       <ShowroomGlow />
       <ShowroomHeading className="relative pt-7 md:pt-10 lg:pt-[2.4vh]" />
