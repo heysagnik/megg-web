@@ -1,0 +1,13 @@
+{
+  "name": "megg-web-perf",
+  "private": true,
+  "description": "Load and smoothness tests for the runway and shoe showroom (separate from the app's dependencies)",
+  "type": "module",
+  "scripts": {
+    "load": "k6 run load/animations.k6.mjs",
+    "smoothness": "node smoothness/animations.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

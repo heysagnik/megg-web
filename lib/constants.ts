@@ -24,3 +24,9 @@ export const OUTFIT_RUNWAY_LOOKS = 16
 
 /** Outfits per page in an occasion's "Explore more products" grid. */
 export const OUTFIT_GRID_PAGE_SIZE = 12
+
+/**
+ * Site artwork on the media CDN (Cloudflare-cached): Shop-by-Outfit runway
+ * cut-outs (`circularRamp/`) and footwear showroom photos (`shoeShowroom/`).
+ */
+export const MEDIA_ASSETS_BASE = 'https://media.meggfashion.in/web_hero'

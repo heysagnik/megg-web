@@ -19,6 +19,7 @@ import { ShowroomCamera } from "./ShowroomCamera";
 import { ShowroomLighting } from "./ShowroomLighting";
 import { ShoeDisplay } from "./ShoeDisplay";
 import { wallPhotoUrls, warmShoeTextures } from "./ShoeProduct";
+import { INTRO } from "@/lib/showroom/showroomIntro";
 
 interface Props {
   /** stop rendering while the scene is fully covered (category page open) */
@@ -39,9 +40,9 @@ export default function ShowroomScene({ tier, onReady, onTransition, paused = fa
   onReadyRef.current = onReady;
   useEffect(() => {
     let live = true;
-    // all shoes together; on a very slow connection don't hold the wall back beyond 2 s
+    // all shoes together; on a very slow connection don't hold the wall back beyond 1.5 s
     const all = warmShoeTextures(wallPhotoUrls(slots.map((s) => s.category)));
-    void Promise.race([all, new Promise((r) => setTimeout(r, 2000))])
+    void Promise.race([all, new Promise((r) => setTimeout(r, INTRO.preloadMaxMs))])
       .then(() => sceneClock.rendered())
       .then(() => sceneClock.rendered())
       .then(() => {

@@ -12,6 +12,7 @@
  * No component changes are needed.
  */
 import type { Gender } from "@/lib/api";
+import { MEDIA_ASSETS_BASE } from "@/lib/constants";
 import menAssets from "./assets.men.json";
 import womenAssets from "./assets.women.json";
 
@@ -79,9 +80,16 @@ export interface ShowroomCatalog {
   shelves: ShelfSeed[];
 }
 
-/** Where the showroom photos are served from (Cloudflare R2: <bucket>/shoeShowroom/<gender>/<slug>/…).
+/** Where the showroom photos are served from (media CDN: shoeShowroom/<gender>/<slug>/…).
  *  To serve them from the site itself again, use "/showroom" (files in public/showroom). */
-const SHOWROOM_CDN = "https://pub-c1be4f1247d5405a8678960f074cc084.r2.dev/shoeShowroom";
+const SHOWROOM_CDN = `${MEDIA_ASSETS_BASE}/shoeShowroom`;
+/** Part of every photo address: bump it after replacing photos so cached copies are skipped. */
+const SHOWROOM_IMAGE_VERSION = 1;
+
+/** Address of one shelf photo (the wall, the zoomed shelf and the warm-up all use this). */
+export function showroomPhotoUrl(cat: ShowroomCatalog, slug: string, view: ShoeView): string {
+  return `${cat.assetBase}/${slug}/${slug}-${view}.webp?v=${SHOWROOM_IMAGE_VERSION}`;
+}
 
 /** The site's own copy of a showroom photo (public/showroom), used if the CDN can't serve it to
  *  the 3D wall — e.g. before the bucket's CORS policy allows this site. */
@@ -166,10 +174,11 @@ function imageVisual(cat: ShowroomCatalog, slug: string): ImageVisual | null {
   for (const view of VIEWS) {
     const meta = entry[view];
     if (!meta) return null;
+    // one file per view: the same image serves the wall and the zoomed shelf
+    const url = showroomPhotoUrl(cat, slug, view);
     views[view] = {
-      src: `${cat.assetBase}/${slug}/${slug}-${view}.webp`,
-      // one file per view: the same image serves the wall and the zoomed shelf
-      thumb: `${cat.assetBase}/${slug}/${slug}-${view}.webp`,
+      src: url,
+      thumb: url,
       aspect: meta.aspect,
       padY: (meta.padPx ?? 0) / meta.h,
       padX: (meta.padPx ?? 0) / meta.w,

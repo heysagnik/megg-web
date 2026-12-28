@@ -68,11 +68,16 @@ const COMPACT_STIFFNESS = 1.5;
 /** Popup close: how long the look takes to fly back onto the runway. */
 const UNZOOM_MS = 420;
 /**
- * The ring appears once all its images are in, sharp and complete, in one fade
- * (a quiet loading line shows meanwhile). Only a stalled image (e.g. one that
- * fails) can hold it back this long; then the ring shows without it.
+ * The runway appears once the looks on screen are in, sharp and complete, in one
+ * fade (a quiet loading line shows meanwhile). Only a stalled image can hold it
+ * back this long; then it shows without that look (never an empty spot: a look
+ * and its floor shadow appear together, whenever its image arrives).
  */
 const LOAD_WAIT_MS = 8000;
+/** Phones/tablets: looks either side of the front one that must be in before the runway shows. */
+const COMPACT_READY_SPAN = 2;
+/** A failed image is requested once more after this long. */
+const IMAGE_RETRY_MS = 1200;
 /**
  * Depth blur without per-frame filtering (wide screens): each look is blurred
  * once to these strengths (px), and while the ring turns a look just blends
@@ -101,6 +106,16 @@ const SETTLE = 0.004;
 const WHEEL_GESTURE_GAP_MS = 220;
 /** Wheel/trackpad: horizontal travel that turns the ring (one look per gesture). */
 const WHEEL_STEP = 24;
+/**
+ * Mac trackpads keep sending (momentum) events for a second or more after a swipe, so the next
+ * swipe often begins before they stop. Momentum only ever shrinks: a swipe is new once the events
+ * grow again — at least WHEEL_REARM_RISE × the smallest since the last step, and never sooner
+ * than WHEEL_REARM_MS after it. (It still needs WHEEL_STEP of its own travel to turn the ring.)
+ */
+const WHEEL_REARM_MS = 250;
+const WHEEL_REARM_RISE = 1.6;
+/** A gesture is sideways (the ring's, not the page's) when |deltaX| > this × |deltaY|. */
+const WHEEL_AXIS = 0.8;
 // Swipe/drag: light to start, one look per gesture.
 /** Sideways travel (px) before the ring takes over from page scrolling. */
 const DRAG_START_PX = 5;
@@ -169,9 +184,8 @@ export class RunwayEngine {
   private drag: Drag | null = null;
   private dragging = false;
   private suppressUntil = 0;
-  private wheelAcc = 0;
-  private wheelLast = 0;
-  private wheelUsed = false;
+  /** current wheel/trackpad gesture (see onWheel) */
+  private wheel = { acc: 0, last: 0, used: false, sideways: false, stepAt: 0, low: 0, prev: 0, falling: false };
   private playing = false;
   private engaged = false;
   private panelHover = false;
@@ -271,9 +285,19 @@ export class RunwayEngine {
     this.measure();
     this.setIndex(0);
 
-    // The ring appears once all its images are in (clones and the front copies
-    // share them): sharp and complete, never look by look.
-    const loaded = Promise.race([Promise.all(decoded.values()), new Promise((ok) => setTimeout(ok, LOAD_WAIT_MS))]).then(() => {
+    // The runway appears once the looks on screen are in (clones and the front
+    // copies share their images): sharp and complete, never look by look. Wide
+    // screens show the whole ring; phones/tablets the front look and its
+    // neighbours, the rest load off screen before they turn into view.
+    const onScreen = (look: number) => {
+      const d = mod(look, this.n);
+      return !this.mobile || Math.min(d, this.n - d) <= COMPACT_READY_SPAN;
+    };
+    const firstImages = [
+      ...this.bodies.filter((b) => onScreen(b.a)).map((b) => b.sharp),
+      ...this.heroes.filter((_, j) => onScreen(j)).map((h) => h.querySelector<HTMLImageElement>('[data-model-image]')),
+    ].flatMap((img) => (img && decoded.get(img)) || []);
+    const loaded = Promise.race([Promise.all(firstImages), new Promise((ok) => setTimeout(ok, LOAD_WAIT_MS))]).then(() => {
       if (!this.ac.signal.aborted) this.el.classList.add('is-loaded');
     });
     const ready = loaded;
@@ -400,18 +424,34 @@ export class RunwayEngine {
     this.kick();
   }
 
-  /** Show the image once decoded; resolves then (or if it fails to load). */
+  /**
+   * Show the image once decoded; resolves then, or once it has failed twice
+   * (a failed image is requested once more, e.g. after a network hiccup).
+   */
   private decode(img: HTMLImageElement): Promise<void> {
     return new Promise<void>((resolve) => {
+      const { signal } = this.ac;
+      let retried = false;
       const done = () => {
         img.classList.add('is-decoded');
         resolve();
       };
-      const run = () => img.decode().then(done, () => (img.naturalWidth ? done() : resolve()));
-      if (img.complete) run();
+      const failed = () => {
+        if (retried || signal.aborted) return resolve();
+        retried = true;
+        const t = setTimeout(() => {
+          const src = img.src;
+          img.removeAttribute('src');
+          img.src = src;
+        }, IMAGE_RETRY_MS);
+        signal.addEventListener('abort', () => clearTimeout(t), { once: true });
+      };
+      const run = () => img.decode().then(done, () => (img.naturalWidth ? done() : failed()));
+      if (img.complete && img.naturalWidth) run();
       else {
-        img.addEventListener('load', run, { once: true, signal: this.ac.signal });
-        img.addEventListener('error', () => resolve(), { once: true, signal: this.ac.signal });
+        img.addEventListener('load', run, { signal });
+        img.addEventListener('error', failed, { signal });
+        if (img.complete) failed(); // already failed before the engine started
       }
     });
   }
@@ -1038,22 +1078,45 @@ export class RunwayEngine {
   };
 
   private onWheel = (e: WheelEvent): void => {
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    // One look per gesture: a trackpad flick keeps sending (momentum) events for a
-    // while; they all belong to the same gesture and must not step the ring again.
+    const w = this.wheel;
+    const line = e.deltaMode === 1 ? 16 : 1; // lines → pixels (some mice / Firefox)
+    const dx = e.deltaX * line;
+    const dy = e.deltaY * line;
     const now = performance.now();
-    if (now - this.wheelLast > WHEEL_GESTURE_GAP_MS) {
-      this.wheelUsed = false;
-      this.wheelAcc = 0;
+    if (now - w.last > WHEEL_GESTURE_GAP_MS) {
+      w.used = false;
+      w.acc = 0;
+      w.sideways = false;
     }
-    this.wheelLast = now;
-    if (this.wheelUsed) return;
-    this.wheelAcc += e.deltaX;
-    if (Math.abs(this.wheelAcc) > WHEEL_STEP) {
-      if (this.wheelAcc > 0) this.next();
+    w.last = now;
+    // a sideways gesture belongs to the ring from its first sideways event to its end (also its
+    // slightly diagonal events), so the page neither scrolls nor swipes back meanwhile
+    if (!w.sideways) {
+      if (Math.abs(dx) <= Math.abs(dy) * WHEEL_AXIS) return;
+      w.sideways = true;
+    }
+    e.preventDefault();
+    const size = Math.abs(dx);
+    if (w.used) {
+      // One look per swipe: after a step, events that only shrink are that swipe's momentum.
+      // Events growing again are a new swipe started before the momentum ended (Mac trackpads).
+      if (size < w.prev) w.falling = true;
+      w.low = Math.min(w.low, size);
+      const fresh = w.falling && size > w.prev && size > Math.max(2, w.low * WHEEL_REARM_RISE) && now - w.stepAt > WHEEL_REARM_MS;
+      w.prev = size;
+      if (!fresh) return;
+      w.used = false;
+      w.acc = 0;
+    }
+    w.prev = size;
+    w.acc += dx;
+    if (Math.abs(w.acc) > WHEEL_STEP) {
+      if (w.acc > 0) this.next();
       else this.prev();
-      this.wheelUsed = true;
+      w.used = true;
+      w.stepAt = now;
+      w.low = size;
+      w.falling = false;
     }
   };
 

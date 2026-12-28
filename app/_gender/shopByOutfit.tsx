@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { getOutfitsByGroup, type Gender } from '@/lib/api'
-import { occasionPath, shopByOutfitPath, summariseOccasions } from '@/lib/outfits/occasions'
-import { occasionCoverOutfitId, runwayCutoutSrc, runwayCutouts } from '@/lib/outfits/runway'
+import { isShowableOutfit, occasionPath, shopByOutfitPath, summariseOccasions } from '@/lib/outfits/occasions'
+import { runwayCutoutSrc, runwayCutouts } from '@/lib/outfits/runway'
 import { OUTFIT_RUNWAY_LOOKS } from '@/lib/constants'
 import { getCdnImageUrl } from '@/lib/image'
 import { SITE_URL } from '@/lib/seo/jsonld'
@@ -27,17 +27,20 @@ export default async function ShopByOutfitContent({ gender }: { gender: Gender }
   const outfits = await getOutfitsByGroup(null, { gender }).catch(() => [])
   const occasions = summariseOccasions(outfits)
   const byId = new Map(outfits.map((o) => [o.id, o]))
-  // The card shows the original studio photo (grey floor) of the runway's first look.
-  const coverPhoto = (group: string, fallback: string) => {
-    const id = occasionCoverOutfitId(gender, group)
-    const outfit = id ? byId.get(id) : undefined
-    return outfit?.model_image ? getCdnImageUrl(outfit.model_image) : fallback
-  }
-  // The occasion's runway images, loaded in the background so its page opens ready.
-  const runwayImages = (group: string) =>
+  // The runway's looks whose outfit is still live (same rule as the occasion page):
+  // an inactive outfit is neither the card photo nor loaded in the background.
+  const liveCutouts = (group: string) =>
     runwayCutouts(gender, group)
       .slice(0, OUTFIT_RUNWAY_LOOKS)
-      .map((cutout) => runwayCutoutSrc(gender, group, cutout))
+      .filter((cutout) => {
+        const outfit = byId.get(cutout.id)
+        return outfit !== undefined && isShowableOutfit(outfit)
+      })
+  // The card shows the original studio photo (grey floor) of the runway's first look.
+  const coverPhoto = (firstLookId: string | undefined, fallback: string) => {
+    const outfit = firstLookId ? byId.get(firstLookId) : undefined
+    return outfit?.model_image ? getCdnImageUrl(outfit.model_image) : fallback
+  }
 
   return (
     <main className="mx-auto w-full max-w-[var(--container-max)] px-[var(--container-px)] pt-4 pb-20 sm:pt-6 lg:pb-28">
@@ -67,19 +70,23 @@ export default async function ShopByOutfitContent({ gender }: { gender: Gender }
           className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12"
           aria-label="Outfit occasions"
         >
-          {occasions.map((occasion, index) => (
-            <li key={occasion.group}>
-              <RunwayPrefetch images={runwayImages(occasion.group)}>
-                <OccasionCard
-                  occasion={occasion}
-                  index={index}
-                  href={occasionPath(gender, occasion.group)}
-                  photo={coverPhoto(occasion.group, occasion.cover)}
-                  priority={index < 4}
-                />
-              </RunwayPrefetch>
-            </li>
-          ))}
+          {occasions.map((occasion, index) => {
+            const cutouts = liveCutouts(occasion.group)
+            return (
+              <li key={occasion.group}>
+                {/* the occasion's runway images, loaded in the background so its page opens ready */}
+                <RunwayPrefetch images={cutouts.map((cutout) => runwayCutoutSrc(gender, occasion.group, cutout))}>
+                  <OccasionCard
+                    occasion={occasion}
+                    index={index}
+                    href={occasionPath(gender, occasion.group)}
+                    photo={coverPhoto(cutouts[0]?.id, occasion.cover)}
+                    priority={index < 4}
+                  />
+                </RunwayPrefetch>
+              </li>
+            )
+          })}
         </ul>
       )}
     </main>

@@ -1,4 +1,5 @@
 import type { Gender } from '@/lib/api'
+import { MEDIA_ASSETS_BASE } from '@/lib/constants'
 
 /**
  * Curated runway cut-outs — transparent images of chosen outfits, shown in the
@@ -340,23 +341,13 @@ export function runwayCutouts(gender: Gender, group: string): RunwayCutout[] {
   return RUNWAY_CUTOUTS[gender][group] ?? []
 }
 
-/** Where the cut-outs are stored: the Cloudflare R2 bucket, `circularRamp/` folder. */
-export const RUNWAY_IMAGE_ORIGIN = 'https://pub-c1be4f1247d5405a8678960f074cc084.r2.dev/circularRamp'
+/** Where the cut-outs are stored: `circularRamp/<gender>/<occasion>/<outfit id>.webp` on the media CDN. */
+const RUNWAY_IMAGE_BASE = `${MEDIA_ASSETS_BASE}/circularRamp`
 
 /**
- * Pages load the cut-outs from the site itself (`app/runway/[...path]/route.ts`
- * fetches them from the bucket): same HTTP/2 connection as the page, edge-cached,
- * and cached by browsers for a year. Bump `v` when replacing an image.
+ * A cut-out's address, served straight from the media CDN (edge-cached, kept
+ * by browsers for a year). Bump `v` when replacing an image so caches pick up the new one.
  */
 export function runwayCutoutSrc(gender: Gender, group: string, cutout: RunwayCutout): string {
-  return `/runway/${gender}/${encodeURIComponent(group)}/${cutout.id}.webp?v=${cutout.v}`
-}
-
-/**
- * Outfit whose photo is the occasion's card on the Shop-by-Outfit page: the
- * runway's first look, so the card and the runway open on the same model.
- * `null` when the occasion has no curated runway (the card uses its first outfit).
- */
-export function occasionCoverOutfitId(gender: Gender, group: string): string | null {
-  return runwayCutouts(gender, group)[0]?.id ?? null
+  return `${RUNWAY_IMAGE_BASE}/${gender}/${encodeURIComponent(group)}/${cutout.id}.webp?v=${cutout.v}`
 }

@@ -16,7 +16,7 @@ import { useEffect } from "react";
 import { preconnect } from "react-dom";
 import type { Gender } from "@/lib/api";
 import { genderPath } from "@/lib/genderPath";
-import { SHOWROOM_CATALOGS } from "@/lib/showroom/catalog";
+import { SHOWROOM_CATALOGS, showroomPhotoUrl } from "@/lib/showroom/catalog";
 import { sceneHost } from "@/lib/showroom/sceneHost";
 
 type NetInfo = { saveData?: boolean; effectiveType?: string };
@@ -41,7 +41,7 @@ export default function ShowroomWarmup({ gender }: { gender: Gender }) {
     // same way each will, so the browser can reuse what it has
     const photos = catalog.shelves
       .filter((s) => catalog.assets[s.slug]?.["side-profile"])
-      .map((s) => `${catalog.assetBase}/${s.slug}/${s.slug}-side-profile.webp`);
+      .map((s) => showroomPhotoUrl(catalog, s.slug, "side-profile"));
 
     let started = false;
     const kept: HTMLImageElement[] = [];

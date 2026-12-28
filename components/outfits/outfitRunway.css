@@ -162,6 +162,9 @@
 }
 /* The real images appear together, once all of them are in (is-loaded). */
 .rw.is-loaded .rw__art img.is-decoded { opacity: 1; transition: opacity .35s ease; }
+/* A look's floor shadow comes with its image: never a shadow on an empty spot. */
+.rw--js .rw__shadow { opacity: 0; }
+.rw--js.is-loaded :is(.rw__model, .rw__morph, .rw__lb-model):has(img.is-decoded) > .rw__shadow { opacity: 1; transition: opacity .35s ease; }
 
 /* Quiet loading line where the runway will stand, only while its images are
    still coming in (it waits a moment, so fast loads never show it). */
